@@ -11,9 +11,11 @@ Bearer access token + rotating refresh token kept in SecureStore.
 ## Checkpoints (one feature, one branch per checkpoint)
 
 1. **Foundation** — themes, sign in / sign up / sign out with token refresh, four native tabs,
-   Profile with theme + mode (saved to the account). _(this branch)_
+   Profile with theme + mode (saved to the account). _(done: feat/mobile-app-cp1)_
 2. **Today** — day carousel (today centred, tap to centre, "Back to today"), widget grid:
    Streak, Done today, Today's tasks (check off in place), Completion trend, By project, Wins, Board, Note.
+   _(done: feat/mobile-app-cp2. Wins shows today only: the API has no week list. Focus is a placeholder until 6.
+   The Note stays on the device.)_
 3. **Tasks + New task** — task list, swipe Done / Delete, iOS `+` in nav bar and Android FAB open
    a native sheet (title, Today / Tomorrow / Pick date, Project, Reminder).
 4. **Projects** — project list, one board at a time, board picker under the title.

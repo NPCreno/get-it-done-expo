@@ -1,0 +1,154 @@
+import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { useSession } from "@/lib/auth/session";
+import { getProjectsOverview } from "@/lib/api/projects";
+import {
+  getCompletionTrend,
+  getDistribution,
+  getStreak,
+  getTasksByProject,
+  getTasksByUser,
+  getToday,
+  setTaskStatus,
+  type Task,
+  type TaskStatus,
+} from "@/lib/api/tasks";
+import { addDays, dayKey, deviceTz, endOfDay, startOfDay } from "@/lib/dates";
+
+/** Query keys. Everything that counts days carries the zone. */
+export const qk = {
+  dayTasks: (uid: string, day: string) => ["tasks", uid, "day", day] as const,
+  streak: (uid: string) => ["stats", uid, "streak"] as const,
+  today: (uid: string) => ["stats", uid, "today"] as const,
+  trend: (uid: string, start: string, end: string) => ["stats", uid, "trend", start, end] as const,
+  distribution: (uid: string, month: number, year: number) =>
+    ["stats", uid, "distribution", year, month] as const,
+  overview: (uid: string) => ["projects", uid, "overview"] as const,
+  projectOpen: (uid: string, projectId: string) => ["tasks", uid, "project", projectId] as const,
+};
+
+export function useUserId(): string {
+  return useSession((s) => s.user?.user_id ?? "");
+}
+
+/**
+ * Tasks shown for one local day. The server window also returns undated and
+ * overdue tasks: today keeps the open ones ("Any time" and late), other days
+ * show only what is due on them.
+ */
+export function pickDayTasks(rows: Task[], day: Date, isToday: boolean): Task[] {
+  const start = startOfDay(day).getTime();
+  const end = endOfDay(day).getTime();
+  const picked = rows.filter((t) => {
+    if (!t.due_date) return isToday && t.status !== "Complete";
+    const due = new Date(t.due_date).getTime();
+    if (due >= start && due <= end) return true;
+    return isToday && due < start && t.status !== "Complete";
+  });
+  return picked.sort((a, b) => {
+    const doneA = a.status === "Complete" ? 1 : 0;
+    const doneB = b.status === "Complete" ? 1 : 0;
+    if (doneA !== doneB) return doneA - doneB;
+    const da = a.due_date ? new Date(a.due_date).getTime() : Number.MAX_SAFE_INTEGER;
+    const db = b.due_date ? new Date(b.due_date).getTime() : Number.MAX_SAFE_INTEGER;
+    return da - db || a.title.localeCompare(b.title);
+  });
+}
+
+export function useDayTasks(day: Date, isToday: boolean) {
+  const uid = useUserId();
+  return useQuery({
+    queryKey: qk.dayTasks(uid, dayKey(day)),
+    queryFn: () => getTasksByUser(uid, startOfDay(day), endOfDay(day)),
+    enabled: !!uid,
+    select: (rows) => pickDayTasks(rows, day, isToday),
+  });
+}
+
+export function useStreak() {
+  const uid = useUserId();
+  return useQuery({ queryKey: qk.streak(uid), queryFn: () => getStreak(uid, deviceTz()), enabled: !!uid });
+}
+
+export function useTodayWins() {
+  const uid = useUserId();
+  return useQuery({ queryKey: qk.today(uid), queryFn: () => getToday(uid, deviceTz()), enabled: !!uid });
+}
+
+export function useTrend(start: string, end: string) {
+  const uid = useUserId();
+  return useQuery({
+    queryKey: qk.trend(uid, start, end),
+    queryFn: () => getCompletionTrend(uid, start, end, deviceTz()),
+    enabled: !!uid,
+  });
+}
+
+export function useDistribution(month: number, year: number) {
+  const uid = useUserId();
+  return useQuery({
+    queryKey: qk.distribution(uid, month, year),
+    queryFn: () => getDistribution(uid, month, year, deviceTz()),
+    enabled: !!uid,
+  });
+}
+
+export function useProjectsOverview() {
+  const uid = useUserId();
+  return useQuery({ queryKey: qk.overview(uid), queryFn: () => getProjectsOverview(deviceTz()), enabled: !!uid });
+}
+
+/** Open tasks of one project, soonest due first. The window is wide on purpose. */
+export function useProjectOpenTasks(projectId: string | undefined) {
+  const uid = useUserId();
+  return useQuery({
+    queryKey: qk.projectOpen(uid, projectId ?? ""),
+    queryFn: () => {
+      const now = new Date();
+      return getTasksByProject(projectId!, addDays(now, -365), addDays(now, 365));
+    },
+    enabled: !!uid && !!projectId,
+    select: (rows) =>
+      rows
+        .filter((t) => t.status !== "Complete")
+        .sort((a, b) => {
+          const da = a.due_date ? new Date(a.due_date).getTime() : Number.MAX_SAFE_INTEGER;
+          const db = b.due_date ? new Date(b.due_date).getTime() : Number.MAX_SAFE_INTEGER;
+          return da - db;
+        }),
+  });
+}
+
+/** Stats that change when a task is checked off. */
+export function invalidateStats(client: QueryClient, uid: string) {
+  void client.invalidateQueries({ queryKey: ["stats", uid] });
+  void client.invalidateQueries({ queryKey: ["projects", uid] });
+  void client.invalidateQueries({ queryKey: ["tasks", uid, "project"] });
+}
+
+/** Check a task off (or back on) in place, with the row flipped right away. */
+export function useToggleTask() {
+  const client = useQueryClient();
+  const uid = useUserId();
+  return useMutation({
+    mutationFn: ({ task, done }: { task: Task; done: boolean }) =>
+      setTaskStatus(task.task_id, done ? "Complete" : ("Pending" as TaskStatus)),
+    onMutate: async ({ task, done }) => {
+      const key = ["tasks", uid, "day"];
+      await client.cancelQueries({ queryKey: key });
+      const before = client.getQueriesData<Task[]>({ queryKey: key });
+      client.setQueriesData<Task[]>({ queryKey: key }, (rows) =>
+        rows?.map((r) =>
+          r.task_id === task.task_id ? { ...r, status: done ? "Complete" : "Pending" } : r,
+        ),
+      );
+      return { before };
+    },
+    onError: (_e, _v, ctx) => {
+      ctx?.before.forEach(([k, v]) => client.setQueryData(k, v));
+    },
+    onSettled: () => {
+      void client.invalidateQueries({ queryKey: ["tasks", uid, "day"] });
+      invalidateStats(client, uid);
+    },
+  });
+}

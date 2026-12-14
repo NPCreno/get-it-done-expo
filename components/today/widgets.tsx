@@ -1,0 +1,510 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Pressable, TextInput, View } from "react-native";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import * as Haptics from "expo-haptics";
+import { router } from "expo-router";
+import Svg, { Circle } from "react-native-svg";
+import { AppText, Heading } from "@/components/ui";
+import { WidgetBody, WidgetCard } from "@/components/today/WidgetCard";
+import { addDays, dayKey, startOfWeek, timeLabel } from "@/lib/dates";
+import type { Task } from "@/lib/api/tasks";
+import {
+  useDistribution,
+  useProjectOpenTasks,
+  useProjectsOverview,
+  useStreak,
+  useToggleTask,
+  useTodayWins,
+  useTrend,
+} from "@/lib/queries";
+import { useTheme } from "@/theme/ThemeProvider";
+
+/* ------------------------------------------------------------------ Streak */
+
+export function StreakWidget() {
+  const q = useStreak();
+  const s = q.data;
+  return (
+    <WidgetCard title="Streak">
+      <WidgetBody loading={q.isPending} error={q.error} onRetry={() => void q.refetch()}>
+        <Heading size={28}>
+          {s?.count ?? 0} {s?.count === 1 ? "day" : "days"}
+        </Heading>
+        <AppText size={12} tone="muted">
+          {s?.isLongest && (s?.count ?? 0) > 0
+            ? "Your best yet"
+            : `Best: ${s?.longest ?? s?.count ?? 0} days`}
+        </AppText>
+      </WidgetBody>
+    </WidgetCard>
+  );
+}
+
+/* -------------------------------------------------------------- Done ring */
+
+function Ring({ done, total, size = 64 }: { done: number; total: number; size?: number }) {
+  const { colors } = useTheme();
+  const stroke = 7;
+  const r = (size - stroke) / 2;
+  const c = 2 * Math.PI * r;
+  const part = total > 0 ? Math.min(1, done / total) : 0;
+  return (
+    <Svg width={size} height={size} accessibilityElementsHidden importantForAccessibility="no">
+      <Circle cx={size / 2} cy={size / 2} r={r} stroke={colors.sunken} strokeWidth={stroke} fill="none" />
+      <Circle
+        cx={size / 2}
+        cy={size / 2}
+        r={r}
+        stroke={colors.accent}
+        strokeWidth={stroke}
+        fill="none"
+        strokeLinecap="round"
+        strokeDasharray={`${c * part} ${c}`}
+        rotation={-90}
+        originX={size / 2}
+        originY={size / 2}
+      />
+    </Svg>
+  );
+}
+
+export function DoneWidget({
+  tasks,
+  loading,
+  error,
+  onRetry,
+  isToday,
+  dayLabel,
+}: {
+  tasks: Task[] | undefined;
+  loading: boolean;
+  error: unknown;
+  onRetry: () => void;
+  isToday: boolean;
+  dayLabel: string;
+}) {
+  const total = tasks?.length ?? 0;
+  const done = tasks?.filter((t) => t.status === "Complete").length ?? 0;
+  const left = total - done;
+  return (
+    <WidgetCard title={isToday ? "Done today" : `Done ${dayLabel}`}>
+      <WidgetBody loading={loading} error={error} onRetry={onRetry}>
+        <View
+          style={{ flexDirection: "row", alignItems: "center", gap: 10 }}
+          accessible
+          accessibilityLabel={`${done} of ${total} done`}
+        >
+          <Ring done={done} total={total} />
+          <View>
+            <Heading size={24}>
+              {done}/{total}
+            </Heading>
+            <AppText size={12} tone="muted">
+              {total === 0 ? "Nothing planned" : left === 0 ? "All done" : `${left} to go`}
+            </AppText>
+          </View>
+        </View>
+      </WidgetBody>
+    </WidgetCard>
+  );
+}
+
+/* --------------------------------------------------------- Today's tasks */
+
+function Check({ on }: { on: boolean }) {
+  const { colors } = useTheme();
+  return (
+    <View
+      style={{
+        width: 22,
+        height: 22,
+        borderRadius: 11,
+        borderWidth: 2,
+        borderColor: on ? colors.completed : colors.borderStrong,
+        backgroundColor: on ? colors.completed : "transparent",
+        alignItems: "center",
+        justifyContent: "center",
+      }}
+    >
+      {on ? (
+        <AppText size={13} bold style={{ color: colors.onAccent, lineHeight: 15 }}>
+          ✓
+        </AppText>
+      ) : null}
+    </View>
+  );
+}
+
+export function TasksWidget({
+  tasks,
+  loading,
+  error,
+  onRetry,
+  isToday,
+  dayLabel,
+}: {
+  tasks: Task[] | undefined;
+  loading: boolean;
+  error: unknown;
+  onRetry: () => void;
+  isToday: boolean;
+  dayLabel: string;
+}) {
+  const { colors } = useTheme();
+  const toggle = useToggleTask();
+  const shown = tasks?.slice(0, 4) ?? [];
+  const now = Date.now();
+  return (
+    <WidgetCard
+      title={isToday ? "Today’s tasks" : `Tasks ${dayLabel}`}
+      link={tasks && tasks.length > 0 ? `All ${tasks.length}` : undefined}
+      onLink={() => router.navigate("/tasks")}
+    >
+      <WidgetBody loading={loading} error={error} onRetry={onRetry}>
+        {shown.length === 0 ? (
+          <AppText size={14} tone="muted">
+            {isToday ? "Nothing due today." : "Nothing due this day."}
+          </AppText>
+        ) : (
+          shown.map((t, i) => {
+            const done = t.status === "Complete";
+            const late = !done && !!t.due_date && new Date(t.due_date).getTime() < now;
+            const when = timeLabel(t.due_date) || (t.due_date ? "Today" : "Any time");
+            return (
+              <Pressable
+                key={t.task_id}
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: done }}
+                accessibilityLabel={`${t.title}${t.project_title ? `, ${t.project_title}` : ""}, ${when}`}
+                onPress={() => {
+                  void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  toggle.mutate({ task: t, done: !done });
+                }}
+                style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: 12,
+                  paddingVertical: 8,
+                  borderTopWidth: i === 0 ? 0 : 1,
+                  borderTopColor: colors.border,
+                }}
+              >
+                <Check on={done} />
+                <View style={{ flex: 1 }}>
+                  <AppText
+                    numberOfLines={1}
+                    style={done ? { textDecorationLine: "line-through", color: colors.textMuted } : undefined}
+                  >
+                    {t.title}
+                  </AppText>
+                  {t.project_title ? (
+                    <AppText size={12} tone="muted" numberOfLines={1}>
+                      {t.project_title}
+                    </AppText>
+                  ) : null}
+                </View>
+                <AppText size={12} tone={late ? "danger" : "muted"}>
+                  {late && !timeLabel(t.due_date) ? "Late" : when}
+                </AppText>
+              </Pressable>
+            );
+          })
+        )}
+      </WidgetBody>
+    </WidgetCard>
+  );
+}
+
+/* ------------------------------------------------------ Completion trend */
+
+type Range = "week" | "month";
+
+export function TrendWidget() {
+  const { colors } = useTheme();
+  const [range, setRange] = useState<Range>("week");
+  const now = new Date();
+  const weekStart = startOfWeek(now);
+  // Week mode asks for two weeks so it can compare with last week.
+  const start =
+    range === "week" ? addDays(weekStart, -7) : new Date(now.getFullYear(), now.getMonth(), 1);
+  const end =
+    range === "week" ? addDays(weekStart, 6) : new Date(now.getFullYear(), now.getMonth() + 1, 0);
+  const q = useTrend(dayKey(start), dayKey(end));
+
+  const { bars, total, prev } = useMemo(() => {
+    const rows = q.data ?? [];
+    const byDay = new Map(rows.map((p) => [p.date.slice(0, 10), p.completed]));
+    if (range === "week") {
+      const days = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
+      const last = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i - 7));
+      return {
+        bars: days.map((d) => ({ key: dayKey(d), label: "MTWTFSS"[(d.getDay() + 6) % 7], v: byDay.get(dayKey(d)) ?? 0 })),
+        total: days.reduce((n, d) => n + (byDay.get(dayKey(d)) ?? 0), 0),
+        prev: last.reduce((n, d) => n + (byDay.get(dayKey(d)) ?? 0), 0),
+      };
+    }
+    const count = end.getDate();
+    const days = Array.from({ length: count }, (_, i) => new Date(now.getFullYear(), now.getMonth(), i + 1));
+    return {
+      bars: days.map((d) => ({ key: dayKey(d), label: d.getDate() % 7 === 1 ? String(d.getDate()) : "", v: byDay.get(dayKey(d)) ?? 0 })),
+      total: days.reduce((n, d) => n + (byDay.get(dayKey(d)) ?? 0), 0),
+      prev: null as number | null,
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [q.data, range, dayKey(weekStart)]);
+
+  const max = Math.max(1, ...bars.map((b) => b.v));
+  const todayKey = dayKey(now);
+  const diff = prev === null ? null : total - prev;
+
+  return (
+    <WidgetCard title="Completion trend">
+      <View style={{ position: "absolute", right: 14, top: 10, flexDirection: "row", gap: 4 }}>
+        {(["week", "month"] as const).map((r) => (
+          <Pressable
+            key={r}
+            accessibilityRole="button"
+            accessibilityState={{ selected: range === r }}
+            onPress={() => setRange(r)}
+            hitSlop={6}
+            style={{
+              paddingHorizontal: 10,
+              paddingVertical: 3,
+              borderRadius: 999,
+              backgroundColor: range === r ? colors.accentSubtle : "transparent",
+            }}
+          >
+            <AppText size={12} bold tone={range === r ? "accent" : "muted"}>
+              {r === "week" ? "Week" : "Month"}
+            </AppText>
+          </Pressable>
+        ))}
+      </View>
+      <WidgetBody loading={q.isPending} error={q.error} onRetry={() => void q.refetch()}>
+        <View
+          style={{ flexDirection: "row", alignItems: "flex-end", height: 92, gap: range === "week" ? 10 : 3 }}
+          accessible
+          accessibilityLabel={`${total} tasks done this ${range}`}
+        >
+          {bars.map((b) => (
+            <View key={b.key} style={{ flex: 1, alignItems: "center", gap: 4 }}>
+              <View
+                style={{
+                  width: "100%",
+                  height: Math.max(4, (b.v / max) * 70),
+                  borderRadius: 6,
+                  backgroundColor: b.key === todayKey ? colors.accent : b.v > 0 ? colors.accentSubtle : colors.sunken,
+                }}
+              />
+              <AppText size={11} tone="muted" style={{ height: 14 }}>
+                {b.label}
+              </AppText>
+            </View>
+          ))}
+        </View>
+        <AppText size={13} tone="muted">
+          {total} done this {range}
+          {diff === null || diff === 0
+            ? diff === 0
+              ? " · same as last week"
+              : ""
+            : ` · ${Math.abs(diff)} ${diff > 0 ? "more" : "fewer"} than last week`}
+        </AppText>
+      </WidgetBody>
+    </WidgetCard>
+  );
+}
+
+/* ------------------------------------------------------------ Focus (cp6) */
+
+export function FocusWidget() {
+  return (
+    <WidgetCard title="Focus">
+      <Heading size={28}>25:00</Heading>
+      <AppText size={12} tone="muted">
+        Timer comes in the next build
+      </AppText>
+    </WidgetCard>
+  );
+}
+
+/* ------------------------------------------------------------ By project */
+
+const isHex = (c: string) => /^#[0-9a-f]{3,8}$/i.test(c);
+
+export function ByProjectWidget() {
+  const { colors } = useTheme();
+  const now = new Date();
+  const q = useDistribution(now.getMonth() + 1, now.getFullYear());
+  const rows = useMemo(() => {
+    const data = (q.data ?? []).filter((d) => d.value > 0).sort((a, b) => b.value - a.value);
+    const sum = data.reduce((n, d) => n + d.value, 0);
+    if (sum === 0) return [];
+    const top = data.slice(0, 2);
+    const rest = data.slice(2).reduce((n, d) => n + d.value, 0);
+    const out = top.map((d) => ({ title: d.title, pct: Math.round((d.value / sum) * 100), color: isHex(d.fill) ? d.fill : colors.accent }));
+    if (rest > 0) out.push({ title: "Other", pct: Math.round((rest / sum) * 100), color: colors.borderStrong });
+    return out;
+  }, [q.data, colors]);
+  return (
+    <WidgetCard title="By project">
+      <WidgetBody loading={q.isPending} error={q.error} onRetry={() => void q.refetch()}>
+        {rows.length === 0 ? (
+          <AppText size={13} tone="muted">
+            No project tasks done this month yet.
+          </AppText>
+        ) : (
+          rows.map((r) => (
+            <View key={r.title} style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+              <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: r.color }} />
+              <AppText size={13} numberOfLines={1} style={{ flex: 1 }}>
+                {r.title}
+              </AppText>
+              <AppText size={13} bold>
+                {r.pct}%
+              </AppText>
+            </View>
+          ))
+        )}
+      </WidgetBody>
+    </WidgetCard>
+  );
+}
+
+/* ------------------------------------------------------------------ Wins */
+
+export function WinsWidget() {
+  const { colors } = useTheme();
+  const q = useTodayWins();
+  const wins = q.data?.doneToday ?? [];
+  return (
+    <WidgetCard title="Wins today">
+      <WidgetBody loading={q.isPending} error={q.error} onRetry={() => void q.refetch()}>
+        {wins.length === 0 ? (
+          <AppText size={14} tone="muted">
+            Finish a task and it shows up here.
+          </AppText>
+        ) : (
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+            {wins.slice(0, 6).map((w) => (
+              <View
+                key={w.task_id}
+                style={{ backgroundColor: colors.accentSubtle, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6, maxWidth: "100%" }}
+              >
+                <AppText size={13} tone="accent" bold numberOfLines={1}>
+                  {w.title}
+                </AppText>
+              </View>
+            ))}
+          </View>
+        )}
+      </WidgetBody>
+    </WidgetCard>
+  );
+}
+
+/* ------------------------------------------------------------------ Board */
+
+export function BoardWidget() {
+  const { colors } = useTheme();
+  const ov = useProjectsOverview();
+  const project = useMemo(() => {
+    const rows = [...(ov.data?.projects ?? []), ...(ov.data?.shared ?? [])].filter((p) => p.status === "active");
+    return rows.sort((a, b) => b.total - b.done - (a.total - a.done))[0];
+  }, [ov.data]);
+  const tasks = useProjectOpenTasks(project?.project_id);
+  const now = Date.now();
+  const label = (t: { due_date: string | null }) => {
+    if (!t.due_date) return "";
+    const d = new Date(t.due_date);
+    const days = Math.round((d.setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / 86_400_000);
+    if (days < 0) return "Late";
+    if (days === 0) return "Due today";
+    if (days === 1) return "Due tomorrow";
+    return `Due ${new Date(t.due_date).toLocaleDateString(undefined, { weekday: "short" })}`;
+  };
+  return (
+    <WidgetCard
+      title={project ? `${project.title || "Untitled"} · In progress` : "Board"}
+      link={project ? "Open" : undefined}
+      onLink={() => router.navigate("/projects")}
+    >
+      <WidgetBody loading={ov.isPending} error={ov.error} onRetry={() => void ov.refetch()}>
+        {!project ? (
+          <AppText size={14} tone="muted">
+            No active projects yet.
+          </AppText>
+        ) : tasks.isPending ? (
+          <AppText size={13} tone="muted">
+            Loading…
+          </AppText>
+        ) : (tasks.data ?? []).length === 0 ? (
+          <AppText size={14} tone="muted">
+            No open tasks on this board.
+          </AppText>
+        ) : (
+          (tasks.data ?? []).slice(0, 3).map((t, i) => (
+            <View
+              key={t.task_id}
+              style={{
+                flexDirection: "row",
+                gap: 8,
+                paddingVertical: 6,
+                borderTopWidth: i === 0 ? 0 : 1,
+                borderTopColor: colors.border,
+              }}
+            >
+              <AppText numberOfLines={1} style={{ flex: 1 }}>
+                {t.title}
+              </AppText>
+              <AppText
+                size={12}
+                tone={t.due_date && new Date(t.due_date).getTime() < now ? "danger" : "muted"}
+              >
+                {label(t)}
+              </AppText>
+            </View>
+          ))
+        )}
+      </WidgetBody>
+    </WidgetCard>
+  );
+}
+
+/* ------------------------------------------------------------------- Note */
+
+const NOTE_KEY = "gid.todayNote";
+
+/** A private note kept on this device only. */
+export function NoteWidget() {
+  const { colors, shape } = useTheme();
+  const [text, setText] = useState("");
+  const loaded = useRef(false);
+  useEffect(() => {
+    AsyncStorage.getItem(NOTE_KEY)
+      .then((v) => {
+        if (v) setText(v);
+      })
+      .finally(() => {
+        loaded.current = true;
+      });
+  }, []);
+  useEffect(() => {
+    if (!loaded.current) return;
+    const t = setTimeout(() => void AsyncStorage.setItem(NOTE_KEY, text), 400);
+    return () => clearTimeout(t);
+  }, [text]);
+  return (
+    <WidgetCard title="Note">
+      <TextInput
+        value={text}
+        onChangeText={setText}
+        multiline
+        placeholder="Jot something down"
+        placeholderTextColor={colors.textMuted}
+        accessibilityLabel="Note"
+        style={{ minHeight: 60, color: colors.text, fontFamily: shape.bodyFont, fontSize: 15, textAlignVertical: "top", padding: 0 }}
+      />
+    </WidgetCard>
+  );
+}

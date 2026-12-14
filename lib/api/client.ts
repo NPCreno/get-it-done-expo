@@ -49,6 +49,28 @@ export async function api<T>(
   return (text ? JSON.parse(text) : undefined) as T;
 }
 
+type Envelope<T> = { status?: string; message?: string; data?: T };
+
+/**
+ * Most endpoints answer `{ status: "success", data }`, and some answer an
+ * error envelope with HTTP 200. This unwraps the first and throws the second.
+ */
+export async function apiData<T>(method: Method, path: string, body?: unknown): Promise<T> {
+  const env = await api<Envelope<T>>(method, path, body);
+  if (!env || env.status !== "success") {
+    throw new ApiError(500, env?.message || "Something went wrong on our side.");
+  }
+  return env.data as T;
+}
+
+/** Builds `?a=1&b=2`, skipping empty values. */
+export function qs(params: Record<string, string | number | undefined>): string {
+  const parts = Object.entries(params)
+    .filter(([, v]) => v !== undefined && v !== "")
+    .map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(String(v))}`);
+  return parts.length ? `?${parts.join("&")}` : "";
+}
+
 /** The signed-in user's id. Screens only render this while signed in. */
 export function currentUserId(): string {
   const id = useSession.getState().user?.user_id;
