@@ -85,3 +85,34 @@ export function getDistribution(userId: string, month: number, year: number, tz?
     `/tasks/task-distribution/${enc(userId)}${qs({ month, year, tz })}`,
   );
 }
+
+export type NewTask = {
+  title: string;
+  description?: string;
+  priority: TaskPriority;
+  project_id?: string;
+  /** ISO; local midnight for a date-only task. */
+  due_date?: string;
+};
+
+export function createTask(t: NewTask) {
+  return apiData<unknown>("POST", "/tasks/create", { ...t, status: "Pending", isRecurring: false });
+}
+
+/** Soft delete (the web's Delete). */
+export function deleteTask(taskId: string) {
+  return apiData<unknown>("DELETE", `/tasks/${enc(taskId)}`);
+}
+
+export type ProjectListItem = {
+  project_id: string;
+  title: string | null;
+  color: string | null;
+  task_count: number;
+  task_completed: number;
+};
+
+/** Projects I own (envelope). */
+export function getProjects(userId: string) {
+  return apiData<ProjectListItem[]>("GET", `/projects/getAll/${enc(userId)}`);
+}

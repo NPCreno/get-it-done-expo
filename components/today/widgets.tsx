@@ -6,7 +6,7 @@ import { router } from "expo-router";
 import Svg, { Circle } from "react-native-svg";
 import { AppText, Heading } from "@/components/ui";
 import { WidgetBody, WidgetCard } from "@/components/today/WidgetCard";
-import { addDays, dayKey, startOfWeek, timeLabel } from "@/lib/dates";
+import { addDays, dayKey, isLateDue, startOfWeek, timeLabel } from "@/lib/dates";
 import type { Task } from "@/lib/api/tasks";
 import {
   useDistribution,
@@ -153,7 +153,6 @@ export function TasksWidget({
   const { colors } = useTheme();
   const toggle = useToggleTask();
   const shown = tasks?.slice(0, 4) ?? [];
-  const now = Date.now();
   return (
     <WidgetCard
       title={isToday ? "Today’s tasks" : `Tasks ${dayLabel}`}
@@ -168,7 +167,7 @@ export function TasksWidget({
         ) : (
           shown.map((t, i) => {
             const done = t.status === "Complete";
-            const late = !done && !!t.due_date && new Date(t.due_date).getTime() < now;
+            const late = !done && isLateDue(t.due_date);
             const when = timeLabel(t.due_date) || (t.due_date ? "Today" : "Any time");
             return (
               <Pressable
@@ -413,7 +412,6 @@ export function BoardWidget() {
     return rows.sort((a, b) => b.total - b.done - (a.total - a.done))[0];
   }, [ov.data]);
   const tasks = useProjectOpenTasks(project?.project_id);
-  const now = Date.now();
   const label = (t: { due_date: string | null }) => {
     if (!t.due_date) return "";
     const d = new Date(t.due_date);
@@ -459,7 +457,7 @@ export function BoardWidget() {
               </AppText>
               <AppText
                 size={12}
-                tone={t.due_date && new Date(t.due_date).getTime() < now ? "danger" : "muted"}
+                tone={isLateDue(t.due_date) ? "danger" : "muted"}
               >
                 {label(t)}
               </AppText>

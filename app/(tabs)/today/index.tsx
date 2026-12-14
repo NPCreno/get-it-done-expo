@@ -1,6 +1,7 @@
 import { useCallback, useState } from "react";
 import { Pressable, RefreshControl, ScrollView, View, useWindowDimensions } from "react-native";
 import { useQueryClient } from "@tanstack/react-query";
+import { Fab } from "@/components/AddTaskButton";
 import { AppText } from "@/components/ui";
 import { DayCarousel } from "@/components/today/DayCarousel";
 import { DEFAULT_LAYOUT, type WidgetId } from "@/components/today/registry";
@@ -83,6 +84,7 @@ export default function TodayScreen() {
   };
 
   return (
+    <View style={{ flex: 1, backgroundColor: colors.surface }}>
     <ScrollView
       contentInsetAdjustmentBehavior="automatic"
       keyboardDismissMode="interactive"
@@ -128,5 +130,7 @@ export default function TodayScreen() {
         ))}
       </View>
     </ScrollView>
+    <Fab />
+    </View>
   );
 }

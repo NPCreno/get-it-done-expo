@@ -66,3 +66,32 @@ export function timeLabel(iso: string | null): string {
   if (d.getHours() === 0 && d.getMinutes() === 0) return "";
   return `${d.getHours()}:${pad(d.getMinutes())}`;
 }
+
+/** Date-only tasks (local midnight) are late from the next day; timed ones from their time. */
+export function isLateDue(iso: string | null, now = new Date()): boolean {
+  if (!iso) return false;
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return false;
+  const dateOnly = d.getHours() === 0 && d.getMinutes() === 0;
+  return dateOnly ? d.getTime() < startOfDay(now).getTime() : d.getTime() < now.getTime();
+}
+
+/** "Today", "Tomorrow", "Fri", "Dec 3", plus the time when there is one. */
+export function dueLabel(iso: string | null, now = new Date()): string {
+  if (!iso) return "No date";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  const days = Math.round((startOfDay(d).getTime() - startOfDay(now).getTime()) / 86_400_000);
+  const day =
+    days === 0
+      ? "Today"
+      : days === 1
+        ? "Tomorrow"
+        : days === -1
+          ? "Yesterday"
+          : days > 1 && days < 7
+            ? weekdayShort(d)
+            : `${monthShort(d)} ${d.getDate()}`;
+  const t = timeLabel(iso);
+  return t ? `${day} ${t}` : day;
+}

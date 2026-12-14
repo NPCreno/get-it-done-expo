@@ -18,6 +18,8 @@ Bearer access token + rotating refresh token kept in SecureStore.
    The Note stays on the device.)_
 3. **Tasks + New task** — task list, swipe Done / Delete, iOS `+` in nav bar and Android FAB open
    a native sheet (title, Today / Tomorrow / Pick date, Project, Reminder).
+   _(done: feat/mobile-app-cp3. Sections Late, Today, Upcoming (14 days), No date, Done. Sheet adds Priority;
+   no Reminder row, since reminders are off for now.)_
 4. **Projects** — project list, one board at a time, board picker under the title.
 5. **Edit widgets** — edit mode (long-press or `…`), reorder, remove, Small/Wide, Add widget sheet,
    Month calendar widget; layout saved.
