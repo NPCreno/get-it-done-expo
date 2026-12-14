@@ -1,0 +1,74 @@
+# Mobile app: manual test checklist
+
+## Run it
+
+1. `npm install`
+2. `npx expo start`, then scan the QR code with Expo Go (iPhone or Android), or press `i` / `a` for a simulator.
+3. Backend: https://get-it-done-be.onrender.com/api (free Render instance). The first call after idle can take about 50 s; the app shows a "waking the server" hint.
+
+Expo Go covers everything except the Android notification action buttons, which need a dev build:
+
+- `npm i -g eas-cli`, `eas login`, then `eas build --profile development --platform android` (or `ios`).
+- Install the build, then `npx expo start --dev-client`.
+
+## Sign in
+
+- [ ] Sign in with a real account. Cold start shows the wait hint, then lands on Today.
+- [ ] Wrong password shows an error, no crash.
+- [ ] Kill and reopen the app: still signed in.
+- [ ] Sign out from Profile: back to the sign-in screen.
+- [ ] Forgot password sends the reset email.
+
+## Today
+
+- [ ] Day strip opens centred on today; swipe, tap another day, "Back to today" returns.
+- [ ] Widgets load: Streak, Done ring, Tasks, Trend (week/month), Focus, By project, Wins today, Board, Note.
+- [ ] Tick a task in the Tasks widget: ring and streak update.
+- [ ] Note text survives an app restart.
+- [ ] Pull to refresh.
+
+## Edit widgets
+
+- [ ] Edit: widgets wiggle (not with Reduce Motion on).
+- [ ] Drag a widget to a new spot; order survives restart.
+- [ ] Remove one, then Add widget sheet brings it back. Add the month Calendar.
+- [ ] Small / Wide chips change the size.
+- [ ] Reset brings back the default layout. Done ends edit mode.
+
+## Tasks
+
+- [ ] Sections: Late, Today, Upcoming (14 days), No date, Done (collapsed).
+- [ ] Swipe left: Done / Undo and Delete. Delete removes at once; it comes back if the server call fails.
+- [ ] Late shows only for date-only tasks due before today, or timed tasks past their time.
+
+## New task
+
+- [ ] iPhone: + in the header. Android: round button bottom right.
+- [ ] Title 2-100 chars, Today / Tomorrow / Pick date / No date, priority, project.
+- [ ] Saved task shows in Tasks, Today and the right board, and on the web.
+
+## Projects
+
+- [ ] Board picker under the title lists my and shared projects; choice survives restart.
+- [ ] Progress bar, Up next list, Done toggle.
+- [ ] + on a board pre-selects that project.
+
+## Focus
+
+- [ ] Start 25 min from the Focus widget, with and without a task.
+- [ ] Pause, resume, +5, stop. Stopped session shows on the web's focus stats.
+- [ ] Lock the phone: "Focus done. Take 5." arrives at the end.
+- [ ] Kill the app mid-session, reopen: timer picks up the right time left.
+- [ ] Android dev build: sticky notification with Pause / Stop / +5 buttons.
+
+## Profile and themes
+
+- [ ] Theme switch (Classic, Calm, Field notes) and light/dark apply everywhere.
+- [ ] What's new opens the 1.0.0 notes.
+- [ ] App icon and splash show the amber check (needs a dev or preview build; Expo Go shows its own).
+
+## Accessibility
+
+- [ ] VoiceOver / TalkBack read task rows and offer Done / Delete actions.
+- [ ] Widgets in edit mode offer Move / Remove actions.
+- [ ] Large text does not clip the tab bar or sheets.

@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { Alert, Pressable, ScrollView, View } from "react-native";
+import { router } from "expo-router";
 import { AppText, Button, Card } from "@/components/ui";
 import { errorMessage } from "@/lib/api/errors";
 import { getProfile, saveAppearance } from "@/lib/api/user";
@@ -137,10 +138,12 @@ export default function ProfileScreen() {
         </Card>
       </View>
 
-      <Card style={{ flexDirection: "row", justifyContent: "space-between", opacity: 0.6 }}>
-        <AppText>What&apos;s new</AppText>
-        <AppText tone="muted">Soon</AppText>
-      </Card>
+      <Pressable accessibilityRole="button" onPress={() => router.push("/profile/whats-new")}>
+        <Card style={{ flexDirection: "row", justifyContent: "space-between" }}>
+          <AppText>What&apos;s new</AppText>
+          <AppText tone="muted">›</AppText>
+        </Card>
+      </Pressable>
 
       <Button label="Sign out" kind="danger" onPress={confirmSignOut} />
       <AppText tone="muted" size={12} style={{ textAlign: "center", fontFamily: shape.bodyFont }}>

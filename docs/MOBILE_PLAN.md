@@ -42,3 +42,10 @@ Bearer access token + rotating refresh token kept in SecureStore.
 npm install
 npx expo start        # Expo Go (SDK 54) for checkpoints 1-5
 ```
+
+## Checkpoint 7: Polish (done)
+
+- App icon, adaptive icon, splash and notification icon (amber, white check).
+- Profile > What's new screen with 1.0.0 notes.
+- eas.json with development, preview (Android APK) and production profiles; expo-dev-client added.
+- Manual test checklist in docs/MOBILE_TESTING.md.
