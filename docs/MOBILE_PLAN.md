@@ -25,6 +25,9 @@ Bearer access token + rotating refresh token kept in SecureStore.
    + adds to the open board. Creating projects stays on the web for now.)_
 5. **Edit widgets** — edit mode (long-press or `…`), reorder, remove, Small/Wide, Add widget sheet,
    Month calendar widget; layout saved.
+   _(done: feat/mobile-app-cp5. Edit from the nav bar or the button at the end; hold and drag to reorder,
+   remove, Small/Wide for Note, Add widget sheet, Reset. Layout saved on the device, not the account.
+   Long-press to enter edit mode is left out: it would also tick the task under your finger.)_
 6. **Focus timer** — start/end time model, local notification at the end (expo-notifications);
    then Live Activity (iOS) and ongoing notification (Android), which need a dev build.
 7. **Polish** — What's new in Profile, app icon and splash, accessibility pass, EAS dev build.

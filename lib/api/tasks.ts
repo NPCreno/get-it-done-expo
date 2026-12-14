@@ -116,3 +116,16 @@ export type ProjectListItem = {
 export function getProjects(userId: string) {
   return apiData<ProjectListItem[]>("GET", `/projects/getAll/${enc(userId)}`);
 }
+
+export type MonthView = {
+  month: string;
+  days: { date: string; count: number }[];
+  total: number;
+  activeDays: number;
+  bestDay: { date: string; count: number } | null;
+};
+
+/** month is "YYYY-MM", never in the future. */
+export function getMonth(userId: string, month: string, tz?: string) {
+  return apiData<MonthView>("GET", `/tasks/month/${enc(userId)}${qs({ month, tz })}`);
+}

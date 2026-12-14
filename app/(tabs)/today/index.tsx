@@ -1,13 +1,16 @@
-import { useCallback, useState } from "react";
-import { Pressable, RefreshControl, ScrollView, View, useWindowDimensions } from "react-native";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Platform, Pressable, RefreshControl, ScrollView, View, useWindowDimensions, type LayoutRectangle } from "react-native";
+import { Stack, router } from "expo-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { Fab } from "@/components/AddTaskButton";
-import { AppText } from "@/components/ui";
+import { Fab, HeaderAddButton } from "@/components/AddTaskButton";
+import { AppText, Button } from "@/components/ui";
+import { EditableWidget } from "@/components/today/EditableWidget";
 import { DayCarousel } from "@/components/today/DayCarousel";
-import { DEFAULT_LAYOUT, type WidgetId } from "@/components/today/registry";
+import { useWidgetLayout, type WidgetId } from "@/components/today/registry";
 import {
   BoardWidget,
   ByProjectWidget,
+  CalendarWidget,
   DoneWidget,
   FocusWidget,
   NoteWidget,
@@ -30,6 +33,14 @@ export default function TodayScreen() {
   const uid = useUserId();
   const [selected, setSelected] = useState(() => startOfDay(new Date()));
   const [refreshing, setRefreshing] = useState(false);
+  const layout = useWidgetLayout();
+  const { slots, editing } = layout;
+  const rects = useRef<(LayoutRectangle | undefined)[]>([]);
+  rects.current.length = slots.length;
+
+  useEffect(() => {
+    void useWidgetLayout.getState().load();
+  }, []);
 
   const today = startOfDay(new Date());
   const isToday = sameDay(selected, today);
@@ -80,11 +91,33 @@ export default function TodayScreen() {
         return <BoardWidget />;
       case "note":
         return <NoteWidget />;
+      case "calendar":
+        return <CalendarWidget onPickDay={(d) => setSelected(startOfDay(d))} />;
     }
   };
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.surface }}>
+    <Stack.Screen
+      options={
+        editing
+          ? {
+              headerLeft: () => (
+                <HeaderText label="Add widget" onPress={() => router.push("/add-widget")} />
+              ),
+              headerRight: () => <HeaderText label="Done" bold onPress={() => layout.setEditing(false)} />,
+            }
+          : Platform.OS === "ios"
+            ? {
+                headerLeft: () => <HeaderText label="Edit" onPress={() => layout.setEditing(true)} />,
+                headerRight: () => <HeaderAddButton />,
+              }
+            : {
+                headerLeft: undefined,
+                headerRight: () => <HeaderText label="Edit" onPress={() => layout.setEditing(true)} />,
+              }
+      }
+    />
     <ScrollView
       contentInsetAdjustmentBehavior="automatic"
       keyboardDismissMode="interactive"
@@ -122,15 +155,53 @@ export default function TodayScreen() {
 
       <DayCarousel selected={selected} onSelect={setSelected} />
 
+      {editing ? (
+        <AppText size={12} tone="muted" style={{ paddingHorizontal: PAD }}>
+          Hold and drag to reorder. The week strip stays on top.
+        </AppText>
+      ) : null}
+
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: GAP, paddingHorizontal: PAD }}>
-        {DEFAULT_LAYOUT.map((slot) => (
-          <View key={slot.id} style={{ width: slot.size === "small" ? small : "100%" }}>
+        {slots.map((slot, i) => (
+          <EditableWidget
+            key={slot.id}
+            slot={slot}
+            index={i}
+            count={slots.length}
+            width={slot.size === "small" ? small : "100%"}
+            editing={editing}
+            rects={rects}
+            onMove={layout.move}
+            onRemove={() => layout.remove(slot.id)}
+            onSize={(size) => layout.setSize(slot.id, size)}
+          >
             {render(slot.id)}
-          </View>
+          </EditableWidget>
         ))}
       </View>
+
+      <View style={{ paddingHorizontal: PAD, gap: 10 }}>
+        {editing ? (
+          <>
+            <Button label="Add widget" kind="secondary" onPress={() => router.push("/add-widget")} />
+            <Button label="Reset to default" kind="danger" onPress={layout.reset} />
+          </>
+        ) : (
+          <Button label="Edit widgets" kind="secondary" onPress={() => layout.setEditing(true)} />
+        )}
+      </View>
     </ScrollView>
-    <Fab />
+    {editing ? null : <Fab />}
     </View>
+  );
+}
+
+function HeaderText({ label, onPress, bold }: { label: string; onPress: () => void; bold?: boolean }) {
+  return (
+    <Pressable accessibilityRole="button" hitSlop={10} onPress={onPress} style={{ paddingHorizontal: 6 }}>
+      <AppText tone="accent" bold={bold} size={17}>
+        {label}
+      </AppText>
+    </Pressable>
   );
 }

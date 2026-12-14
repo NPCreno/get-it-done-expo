@@ -7,6 +7,7 @@ import {
   getCompletionTrend,
   getProjects,
   getDistribution,
+  getMonth,
   getStreak,
   getTasksByProject,
   getTasksByUser,
@@ -124,6 +125,15 @@ export function useProjectOpenTasks(projectId: string | undefined) {
           const db = b.due_date ? new Date(b.due_date).getTime() : Number.MAX_SAFE_INTEGER;
           return da - db;
         }),
+  });
+}
+
+export function useMonth(month: string) {
+  const uid = useUserId();
+  return useQuery({
+    queryKey: ["stats", uid, "month", month],
+    queryFn: () => getMonth(uid, month, deviceTz()),
+    enabled: !!uid,
   });
 }
 

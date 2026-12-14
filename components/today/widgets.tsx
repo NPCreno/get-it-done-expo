@@ -10,6 +10,7 @@ import { addDays, dayKey, isLateDue, startOfWeek, timeLabel } from "@/lib/dates"
 import type { Task } from "@/lib/api/tasks";
 import {
   useDistribution,
+  useMonth,
   useProjectOpenTasks,
   useProjectsOverview,
   useStreak,
@@ -503,6 +504,99 @@ export function NoteWidget() {
         accessibilityLabel="Note"
         style={{ minHeight: 60, color: colors.text, fontFamily: shape.bodyFont, fontSize: 15, textAlignVertical: "top", padding: 0 }}
       />
+    </WidgetCard>
+  );
+}
+
+/* ---------------------------------------------------------- Month calendar */
+
+export function CalendarWidget({ onPickDay }: { onPickDay: (d: Date) => void }) {
+  const { colors } = useTheme();
+  const now = new Date();
+  const [offset, setOffset] = useState(0);
+  const first = new Date(now.getFullYear(), now.getMonth() + offset, 1);
+  const key = `${first.getFullYear()}-${String(first.getMonth() + 1).padStart(2, "0")}`;
+  const q = useMonth(key);
+  const counts = useMemo(
+    () => new Map((q.data?.days ?? []).map((d) => [d.date.slice(0, 10), d.count])),
+    [q.data],
+  );
+  const lead = (first.getDay() + 6) % 7;
+  const daysIn = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
+  const cells: (Date | null)[] = [
+    ...Array.from({ length: lead }, () => null),
+    ...Array.from({ length: daysIn }, (_, i) => new Date(first.getFullYear(), first.getMonth(), i + 1)),
+  ];
+  const max = Math.max(1, ...counts.values());
+  const todayKey = dayKey(now);
+  const arrow = (label: string, on: boolean, onPress: () => void) => (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label === "‹" ? "Previous month" : "Next month"}
+      accessibilityState={{ disabled: !on }}
+      disabled={!on}
+      hitSlop={10}
+      onPress={onPress}
+    >
+      <AppText size={18} tone={on ? "accent" : "muted"} style={{ opacity: on ? 1 : 0.3 }}>
+        {label}
+      </AppText>
+    </Pressable>
+  );
+  return (
+    <WidgetCard title={first.toLocaleDateString(undefined, { month: "long", year: "numeric" })}>
+      <View style={{ position: "absolute", right: 14, top: 8, flexDirection: "row", gap: 18 }}>
+        {arrow("‹", offset > -24, () => setOffset((o) => o - 1))}
+        {arrow("›", offset < 0, () => setOffset((o) => o + 1))}
+      </View>
+      <View style={{ flexDirection: "row" }}>
+        {["M", "T", "W", "T", "F", "S", "S"].map((d, i) => (
+          <AppText key={i} size={11} tone="muted" style={{ flex: 1, textAlign: "center" }}>
+            {d}
+          </AppText>
+        ))}
+      </View>
+      <WidgetBody loading={q.isPending} error={q.error} onRetry={() => void q.refetch()}>
+        <View style={{ flexDirection: "row", flexWrap: "wrap" }}>
+          {cells.map((d, i) => {
+            if (!d) return <View key={`x${i}`} style={{ width: `${100 / 7}%`, height: 34 }} />;
+            const k = dayKey(d);
+            const n = counts.get(k) ?? 0;
+            const future = k > todayKey;
+            const strong = n > 0 && n / max >= 0.5;
+            return (
+              <Pressable
+                key={k}
+                accessibilityRole="button"
+                accessibilityLabel={`${d.toDateString()}, ${n} done`}
+                disabled={future}
+                onPress={() => onPickDay(d)}
+                style={{ width: `${100 / 7}%`, height: 34, alignItems: "center", justifyContent: "center" }}
+              >
+                <View
+                  style={{
+                    width: 28,
+                    height: 28,
+                    borderRadius: 14,
+                    alignItems: "center",
+                    justifyContent: "center",
+                    backgroundColor: strong ? colors.accent : n > 0 ? colors.accentSubtle : "transparent",
+                    borderWidth: k === todayKey ? 1.5 : 0,
+                    borderColor: colors.accentText,
+                  }}
+                >
+                  <AppText size={12} style={{ color: strong ? colors.onAccent : n > 0 ? colors.accentText : future ? colors.textMuted : colors.text }}>
+                    {d.getDate()}
+                  </AppText>
+                </View>
+              </Pressable>
+            );
+          })}
+        </View>
+        <AppText size={12} tone="muted">
+          {q.data ? `${q.data.total} done on ${q.data.activeDays} days` : ""}
+        </AppText>
+      </WidgetBody>
     </WidgetCard>
   );
 }
