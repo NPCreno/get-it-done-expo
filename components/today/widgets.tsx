@@ -18,6 +18,7 @@ import {
   useTodayWins,
   useTrend,
 } from "@/lib/queries";
+import { useFocus } from "@/lib/focus";
 import { useTheme } from "@/theme/ThemeProvider";
 
 /* ------------------------------------------------------------------ Streak */
@@ -315,15 +316,95 @@ export function TrendWidget() {
   );
 }
 
-/* ------------------------------------------------------------ Focus (cp6) */
+/* ------------------------------------------------------------------ Focus */
+
+const mmss = (ms: number) => {
+  const total = Math.max(0, Math.ceil(ms / 1000));
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
+};
+
+/** Re-renders every second while `on`. Time left always comes from the end time. */
+function useTick(on: boolean) {
+  const [, setNow] = useState(0);
+  useEffect(() => {
+    if (!on) return;
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [on]);
+}
+
+function SmallButton({ label, onPress, primary }: { label: string; onPress: () => void; primary?: boolean }) {
+  const { colors } = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      hitSlop={4}
+      style={{
+        paddingHorizontal: 12,
+        paddingVertical: 6,
+        borderRadius: 999,
+        backgroundColor: primary ? colors.accent : colors.sunken,
+      }}
+    >
+      <AppText size={13} bold style={{ color: primary ? colors.onAccent : colors.text }}>
+        {label}
+      </AppText>
+    </Pressable>
+  );
+}
 
 export function FocusWidget() {
+  const f = useFocus();
+  const s = f.state;
+  useTick(s.phase === "running");
+  useEffect(() => {
+    if (s.phase === "running" && Date.now() >= s.endsAt) void f.check();
+  });
+
+  if (s.phase === "running" || s.phase === "paused") {
+    const left = s.phase === "running" ? s.endsAt - Date.now() : s.leftMs;
+    return (
+      <WidgetCard title={s.phase === "running" ? "Focus · running" : "Focus · paused"}>
+        <View accessible accessibilityLiveRegion="polite" accessibilityLabel={`${mmss(left)} left`}>
+          <Heading size={28}>{mmss(left)}</Heading>
+        </View>
+        {s.taskTitle ? (
+          <AppText size={12} tone="muted" numberOfLines={1}>
+            {s.taskTitle}
+          </AppText>
+        ) : null}
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+          {s.phase === "running" ? (
+            <SmallButton label="Pause" onPress={() => void f.pause()} />
+          ) : (
+            <SmallButton label="Resume" primary onPress={() => void f.resume()} />
+          )}
+          <SmallButton label="Stop" onPress={() => void f.stop()} />
+          <SmallButton label="+5" onPress={() => void f.addFive()} />
+        </View>
+      </WidgetCard>
+    );
+  }
+  if (s.phase === "done") {
+    return (
+      <WidgetCard title="Focus done">
+        <Heading size={22}>Take 5.</Heading>
+        <AppText size={12} tone="muted" numberOfLines={2}>
+          {s.minutes} min{s.taskTitle ? ` on ${s.taskTitle}` : ""}
+        </AppText>
+        <View style={{ flexDirection: "row" }}>
+          <SmallButton label="OK" onPress={f.dismissDone} />
+        </View>
+      </WidgetCard>
+    );
+  }
   return (
     <WidgetCard title="Focus">
       <Heading size={28}>25:00</Heading>
-      <AppText size={12} tone="muted">
-        Timer comes in the next build
-      </AppText>
+      <View style={{ flexDirection: "row" }}>
+        <SmallButton label="Start" primary onPress={() => router.push("/focus")} />
+      </View>
     </WidgetCard>
   );
 }

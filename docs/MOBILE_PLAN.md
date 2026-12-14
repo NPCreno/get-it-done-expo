@@ -30,6 +30,10 @@ Bearer access token + rotating refresh token kept in SecureStore.
    Long-press to enter edit mode is left out: it would also tick the task under your finger.)_
 6. **Focus timer** — start/end time model, local notification at the end (expo-notifications);
    then Live Activity (iOS) and ongoing notification (Android), which need a dev build.
+   _(done: feat/mobile-app-cp6. Start sheet (15/25/45/60 min, optional task), widget moves first while it runs,
+   Pause / Resume / Stop / +5, end notification, Android ongoing notification with Pause / Stop / +5 min
+   showing the end time, session saved to POST /focus-sessions (clientId makes it safe to retry).
+   Not done: iOS Live Activity and a live Android countdown; both need native code and a dev build.)_
 7. **Polish** — What's new in Profile, app icon and splash, accessibility pass, EAS dev build.
 
 ## Run

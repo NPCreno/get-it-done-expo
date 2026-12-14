@@ -20,6 +20,7 @@ import {
   WinsWidget,
 } from "@/components/today/widgets";
 import { monthShort, monthYear, sameDay, startOfDay, weekdayShort } from "@/lib/dates";
+import { useFocus } from "@/lib/focus";
 import { useDayTasks, useUserId } from "@/lib/queries";
 import { useTheme } from "@/theme/ThemeProvider";
 
@@ -34,7 +35,16 @@ export default function TodayScreen() {
   const [selected, setSelected] = useState(() => startOfDay(new Date()));
   const [refreshing, setRefreshing] = useState(false);
   const layout = useWidgetLayout();
-  const { slots, editing } = layout;
+  const { editing } = layout;
+  // A running timer moves the Focus widget first (and shows it even if removed).
+  const focusLive = useFocus((f) => f.state.phase === "running" || f.state.phase === "paused");
+  const slots =
+    focusLive && !editing
+      ? [
+          { id: "focus" as const, size: "small" as const },
+          ...layout.slots.filter((x) => x.id !== "focus"),
+        ]
+      : layout.slots;
   const rects = useRef<(LayoutRectangle | undefined)[]>([]);
   rects.current.length = slots.length;
 

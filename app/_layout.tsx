@@ -5,6 +5,7 @@ import { Poppins_600SemiBold } from "@expo-google-fonts/poppins";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useFonts } from "expo-font";
 import { Stack } from "expo-router";
+import { startFocusWiring, useFocus } from "@/lib/focus";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useState } from "react";
@@ -33,6 +34,11 @@ function RootStack() {
   const theme = useTheme();
   const status = useSession((s) => s.status);
   const signedIn = status === "signedIn";
+  // Focus timer: restore it, finish it if its end passed, handle notification buttons.
+  useEffect(() => (signedIn ? startFocusWiring() : undefined), [signedIn]);
+  useEffect(() => {
+    if (status === "signedOut") void useFocus.getState().reset();
+  }, [status]);
   return (
     <>
       <StatusBar style={theme.scheme === "dark" ? "light" : "dark"} />
@@ -57,6 +63,16 @@ function RootStack() {
           />
           <Stack.Screen
             name="add-widget"
+            options={{
+              presentation: "formSheet",
+              sheetAllowedDetents: [0.6, 1],
+              sheetGrabberVisible: true,
+              sheetCornerRadius: 24,
+              headerShown: false,
+            }}
+          />
+          <Stack.Screen
+            name="focus"
             options={{
               presentation: "formSheet",
               sheetAllowedDetents: [0.6, 1],
