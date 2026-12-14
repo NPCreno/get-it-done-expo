@@ -127,6 +127,19 @@ export function useProjectOpenTasks(projectId: string | undefined) {
   });
 }
 
+/** One project's board in the server's order (manual position), the whole year around today. */
+export function useBoardTasks(projectId: string | undefined) {
+  const uid = useUserId();
+  return useQuery({
+    queryKey: [...qk.projectOpen(uid, projectId ?? ""), "board"],
+    queryFn: () => {
+      const now = new Date();
+      return getTasksByProject(projectId!, addDays(now, -365), addDays(now, 365));
+    },
+    enabled: !!uid && !!projectId,
+  });
+}
+
 /** Stats that change when a task is checked off. */
 export function invalidateStats(client: QueryClient, uid: string) {
   void client.invalidateQueries({ queryKey: ["stats", uid] });

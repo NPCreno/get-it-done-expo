@@ -21,6 +21,8 @@ Bearer access token + rotating refresh token kept in SecureStore.
    _(done: feat/mobile-app-cp3. Sections Late, Today, Upcoming (14 days), No date, Done. Sheet adds Priority;
    no Reminder row, since reminders are off for now.)_
 4. **Projects** — project list, one board at a time, board picker under the title.
+   _(done: feat/mobile-app-cp4. A board is a project, as on the web. Up next in board order, Done collapsed,
+   + adds to the open board. Creating projects stays on the web for now.)_
 5. **Edit widgets** — edit mode (long-press or `…`), reorder, remove, Small/Wide, Add widget sheet,
    Month calendar widget; layout saved.
 6. **Focus timer** — start/end time model, local notification at the end (expo-notifications);
