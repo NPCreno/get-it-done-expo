@@ -1,25 +1,98 @@
-import { SafeAreaProvider } from "react-native-safe-area-context";
-import "../global.css";
-import { Stack } from "expo-router";
+import { InstrumentSerif_400Regular } from "@expo-google-fonts/instrument-serif";
+import { Lato_400Regular, Lato_700Bold, Lato_900Black } from "@expo-google-fonts/lato";
+import { Manrope_400Regular, Manrope_700Bold } from "@expo-google-fonts/manrope";
+import { Poppins_600SemiBold } from "@expo-google-fonts/poppins";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import "../global.css";
 import { useFonts } from "expo-font";
-import { Rancho_400Regular } from "@expo-google-fonts/rancho";
+import { Stack } from "expo-router";
+import * as SplashScreen from "expo-splash-screen";
+import { StatusBar } from "expo-status-bar";
+import { useEffect, useState } from "react";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
+import { SafeAreaProvider } from "react-native-safe-area-context";
+import { ApiError } from "@/lib/api/errors";
+import { useSession } from "@/lib/auth/session";
+import { ThemeProvider, useTheme } from "@/theme/ThemeProvider";
+
+SplashScreen.preventAutoHideAsync().catch(() => undefined);
+
+function makeQueryClient() {
+  return new QueryClient({
+    defaultOptions: {
+      queries: {
+        staleTime: 30_000,
+        // A 401 here means the refresh already failed: retrying won't help.
+        retry: (count, error) =>
+          !(error instanceof ApiError && error.status < 500) && count < 2,
+      },
+    },
+  });
+}
+
+function RootStack() {
+  const theme = useTheme();
+  const status = useSession((s) => s.status);
+  const signedIn = status === "signedIn";
+  return (
+    <>
+      <StatusBar style={theme.scheme === "dark" ? "light" : "dark"} />
+      <Stack
+        screenOptions={{
+          headerShown: false,
+          contentStyle: { backgroundColor: theme.colors.surface },
+        }}
+      >
+        <Stack.Screen name="index" />
+        <Stack.Protected guard={signedIn}>
+          <Stack.Screen name="(tabs)" />
+        </Stack.Protected>
+        <Stack.Protected guard={!signedIn}>
+          <Stack.Screen name="(auth)" />
+        </Stack.Protected>
+      </Stack>
+    </>
+  );
+}
 
 export default function RootLayout() {
-  const queryClient = new QueryClient();
-  const [fontsLoaded] = useFonts({
-    Rancho_400Regular,
+  const [queryClient] = useState(makeQueryClient);
+  const status = useSession((s) => s.status);
+  const hydrate = useSession((s) => s.hydrate);
+  const [fontsLoaded, fontError] = useFonts({
+    InstrumentSerif_400Regular,
+    Lato_400Regular,
+    Lato_700Bold,
+    Lato_900Black,
+    Manrope_400Regular,
+    Manrope_700Bold,
+    Poppins_600SemiBold,
   });
 
-  if (!fontsLoaded) {
-    return null;
-  }
+  useEffect(() => {
+    hydrate();
+  }, [hydrate]);
+
+  // Signing out (or a dead refresh token) drops every cached query.
+  useEffect(() => {
+    if (status === "signedOut") queryClient.clear();
+  }, [status, queryClient]);
+
+  const ready = (fontsLoaded || !!fontError) && status !== "loading";
+  useEffect(() => {
+    if (ready) SplashScreen.hideAsync().catch(() => undefined);
+  }, [ready]);
+
+  if (!ready) return null;
+
   return (
-    <QueryClientProvider client={queryClient}>
+    <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
-        <Stack screenOptions={{ headerShown: false }} />
+        <QueryClientProvider client={queryClient}>
+          <ThemeProvider>
+            <RootStack />
+          </ThemeProvider>
+        </QueryClientProvider>
       </SafeAreaProvider>
-    </QueryClientProvider>
+    </GestureHandlerRootView>
   );
 }

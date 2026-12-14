@@ -1,0 +1,31 @@
+# Get It Done mobile: build plan
+
+Design: "Get It Done · mobile navigation, 3 directions" (claude.ai artifact), direction **A · Native four**
+plus the "A · Today + widgets" page. Stock native parts: expo-router native tabs, native nav bars and
+sheets, Liquid Glass on iOS 26 (system bars only; widgets are solid cards), Material 3 on Android.
+Themes: Classic, Calm, Field notes, light and dark, colours copied from the web app's theme tokens.
+
+API: the existing backend (`EXPO_PUBLIC_API_URL`, default `https://get-it-done-be.onrender.com/api`),
+Bearer access token + rotating refresh token kept in SecureStore.
+
+## Checkpoints (one feature, one branch per checkpoint)
+
+1. **Foundation** — themes, sign in / sign up / sign out with token refresh, four native tabs,
+   Profile with theme + mode (saved to the account). _(this branch)_
+2. **Today** — day carousel (today centred, tap to centre, "Back to today"), widget grid:
+   Streak, Done today, Today's tasks (check off in place), Completion trend, By project, Wins, Board, Note.
+3. **Tasks + New task** — task list, swipe Done / Delete, iOS `+` in nav bar and Android FAB open
+   a native sheet (title, Today / Tomorrow / Pick date, Project, Reminder).
+4. **Projects** — project list, one board at a time, board picker under the title.
+5. **Edit widgets** — edit mode (long-press or `…`), reorder, remove, Small/Wide, Add widget sheet,
+   Month calendar widget; layout saved.
+6. **Focus timer** — start/end time model, local notification at the end (expo-notifications);
+   then Live Activity (iOS) and ongoing notification (Android), which need a dev build.
+7. **Polish** — What's new in Profile, app icon and splash, accessibility pass, EAS dev build.
+
+## Run
+
+```bash
+npm install
+npx expo start        # Expo Go (SDK 54) for checkpoints 1-5
+```
