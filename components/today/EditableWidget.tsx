@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Platform, View, type LayoutRectangle } from "react-native";
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
@@ -21,8 +21,9 @@ import { useTheme } from "@/theme/ThemeProvider";
 
 /**
  * One grid cell. In edit mode it shows a footer (grip, Small/Wide, remove), and can
- * be dragged (hold, then move) to a new place. Accessibility actions move it
- * earlier or later without dragging.
+ * be dragged (hold, then move). The grid reflows live while dragging: as soon as
+ * the finger is over another cell, the dragged widget takes that place and the
+ * others slide aside. Accessibility actions move it earlier or later without dragging.
  */
 export function EditableWidget({
   slot,
@@ -31,6 +32,7 @@ export function EditableWidget({
   width,
   editing,
   rects,
+  ids,
   onMove,
   onRemove,
   onSize,
@@ -41,8 +43,10 @@ export function EditableWidget({
   count: number;
   width: number | "100%";
   editing: boolean;
-  /** Grid-relative layout of every cell, by index. */
-  rects: { current: (LayoutRectangle | undefined)[] };
+  /** Grid-relative layout of every cell, by widget id (ids keep a cell's rect right after reorders). */
+  rects: { current: Map<string, LayoutRectangle> };
+  /** Current order of widget ids. */
+  ids: readonly string[];
   onMove: (from: number, to: number) => void;
   onRemove: () => void;
   onSize: (size: WidgetSlot["size"]) => void;
@@ -54,6 +58,13 @@ export function EditableWidget({
   const dx = useSharedValue(0);
   const dy = useSharedValue(0);
   const lifted = useSharedValue(0);
+  // Shift of this cell's own layout since the drag began (it moves as others reflow).
+  const ox = useSharedValue(0);
+  const oy = useSharedValue(0);
+  const [dragging, setDragging] = useState(false);
+  const drag = useRef<{ start: LayoutRectangle; lastSwap: number; lastTarget: string | null } | null>(null);
+  const live = useRef({ index, ids });
+  live.current = { index, ids };
   const info = WIDGETS[slot.id];
 
   useEffect(() => {
@@ -72,48 +83,68 @@ export function EditableWidget({
   }, [editing, reduce, index, tilt]);
 
   // Runs on the JS thread: the cell rects live in a JS ref.
-  const drop = (fromIndex: number, tx: number, ty: number) => {
-    const me = rects.current[fromIndex];
-    if (!me) return;
-    const cx = me.x + me.width / 2 + tx;
-    const cy = me.y + me.height / 2 + ty;
-    let best = fromIndex;
-    let bestDist = Number.MAX_VALUE;
-    rects.current.forEach((r, i) => {
-      if (!r) return;
-      const inside = cx >= r.x && cx <= r.x + r.width && cy >= r.y && cy <= r.y + r.height;
-      const d = inside ? -1 : Math.hypot(cx - (r.x + r.width / 2), cy - (r.y + r.height / 2));
-      if (d < bestDist) {
-        bestDist = d;
-        best = i;
-      }
-    });
-    if (best !== fromIndex) {
-      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-      onMove(fromIndex, best);
-    }
+  const begin = () => {
+    const start = rects.current.get(slot.id);
+    if (!start) return;
+    drag.current = { start, lastSwap: 0, lastTarget: null };
+    ox.value = 0;
+    oy.value = 0;
+    setDragging(true);
+    void Haptics.selectionAsync();
   };
 
-  const lift = () => void Haptics.selectionAsync();
+  /** Finger moved: if it is over another cell, take that cell's place now. */
+  const hover = (tx: number, ty: number) => {
+    const d = drag.current;
+    if (!d) return;
+    const cx = d.start.x + d.start.width / 2 + tx;
+    const cy = d.start.y + d.start.height / 2 + ty;
+    const { index: from, ids: order } = live.current;
+    let target: string | null = null;
+    for (const id of order) {
+      if (id === slot.id) continue;
+      const r = rects.current.get(id);
+      if (r && cx >= r.x && cx <= r.x + r.width && cy >= r.y && cy <= r.y + r.height) {
+        target = id;
+        break;
+      }
+    }
+    if (!target) return;
+    // Damp ping-pong between two cells of different sizes.
+    const now = Date.now();
+    if (target === d.lastTarget && now - d.lastSwap < 300) return;
+    const to = order.indexOf(target);
+    if (to < 0 || to === from) return;
+    d.lastTarget = target;
+    d.lastSwap = now;
+    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    onMove(from, to);
+  };
+
+  const end = () => {
+    drag.current = null;
+    setDragging(false);
+  };
 
   const pan = Gesture.Pan()
     .enabled(editing)
     .activateAfterLongPress(180)
     .onStart(() => {
       lifted.value = withTiming(1, { duration: 120 });
-      runOnJS(lift)();
+      runOnJS(begin)();
     })
     .onUpdate((e) => {
-      dx.value = e.translationX;
-      dy.value = e.translationY;
-    })
-    .onEnd((e) => {
-      runOnJS(drop)(index, e.translationX, e.translationY);
+      dx.value = e.translationX - ox.value;
+      dy.value = e.translationY - oy.value;
+      runOnJS(hover)(e.translationX, e.translationY);
     })
     .onFinalize(() => {
-      dx.value = 0;
-      dy.value = 0;
+      dx.value = withTiming(0, { duration: 160 });
+      dy.value = withTiming(0, { duration: 160 });
+      ox.value = 0;
+      oy.value = 0;
       lifted.value = withTiming(0, { duration: 120 });
+      runOnJS(end)();
     });
 
   const wide = slot.size === "wide";
@@ -179,9 +210,17 @@ export function EditableWidget({
   return (
     <GestureDetector gesture={pan}>
       <Animated.View
-        layout={LinearTransition.duration(180)}
+        // The dragged cell jumps to its new slot (the finger hides it); the others slide.
+        layout={dragging ? undefined : LinearTransition.duration(180)}
         onLayout={(e) => {
-          rects.current[index] = e.nativeEvent.layout;
+          const r = e.nativeEvent.layout;
+          rects.current.set(slot.id, r);
+          const d = drag.current;
+          if (d) {
+            // Keep the dragged widget under the finger after it changed place.
+            ox.value = r.x - d.start.x;
+            oy.value = r.y - d.start.y;
+          }
         }}
         style={[{ width, shadowColor: "#000", shadowRadius: 12, shadowOffset: { width: 0, height: 6 } }, style]}
         accessibilityActions={

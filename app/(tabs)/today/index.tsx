@@ -68,8 +68,8 @@ export default function TodayScreen() {
           ...layout.slots.filter((x) => x.id !== "focus"),
         ]
       : layout.slots;
-  const rects = useRef<(LayoutRectangle | undefined)[]>([]);
-  rects.current.length = slots.length;
+  const rects = useRef(new Map<string, LayoutRectangle>());
+  const ids = slots.map((x) => x.id);
 
   useEffect(() => {
     void useWidgetLayout.getState().load();
@@ -275,6 +275,7 @@ export default function TodayScreen() {
               width={slot.size === "small" ? small : "100%"}
               editing={editing}
               rects={rects}
+              ids={ids}
               onMove={layout.move}
               onRemove={() => layout.remove(slot.id)}
               onSize={(size) => layout.setSize(slot.id, size)}
