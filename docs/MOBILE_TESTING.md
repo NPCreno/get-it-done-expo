@@ -4,13 +4,13 @@
 
 The app is on **Expo SDK 58** (React Native 0.88). Use **Expo Go for SDK 58** (the current App Store / Play Store version); older Expo Go builds won't open it.
 
-1. `npm install`
-2. `npx expo start`, then scan the QR code with the iPhone camera or Expo Go (Android), or press `a` for the Android emulator.
+1. `pnpm install` (inside this folder; it has its own `pnpm-workspace.yaml`, so the backend and web folders are not touched)
+2. `npx expo start --go`, then scan the QR code with the iPhone camera or Expo Go (Android), or press `a` for the Android emulator.
 3. Backend: https://get-it-done-be.onrender.com/api (free Render instance). The first call after idle can take about 50 s; the app shows a "waking the server" hint.
 
 Expo Go covers everything except the Android notification action buttons, which need a dev build:
 
-- `npm i -g eas-cli`, `eas login`, then `eas build --profile development --platform android` (or `ios`).
+- `pnpm add -g eas-cli`, `eas login`, then `eas build --profile development --platform android` (or `ios`).
 - Install the build, then `npx expo start --dev-client`.
 
 ## Share it without your PC (EAS Update + Expo Go)
@@ -23,7 +23,7 @@ One-time setup (needs your free Expo account; create one at expo.dev if you don'
 
 Each time you want to share the latest version:
 
-4. `npm run update:preview` (publishes the current code to the `preview` channel, message from the last commit)
+4. `pnpm update:preview` (publishes the current code to the `preview` channel, message from the last commit)
 5. Open the link it prints, or expo.dev > your project > Updates > the newest update > **Preview**. It shows a QR code.
 6. On an iPhone: install Expo Go, scan the QR with the camera. On Android: scan it in Expo Go.
 

@@ -39,8 +39,8 @@ Bearer access token + rotating refresh token kept in SecureStore.
 ## Run
 
 ```bash
-npm install
-npx expo start        # Expo Go (SDK 54) for checkpoints 1-5
+pnpm install
+npx expo start --go   # Expo Go for SDK 58
 ```
 
 ## Checkpoint 7: Polish (done)

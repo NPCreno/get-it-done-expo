@@ -4,12 +4,12 @@ import { useEffect, useState } from "react";
 export function useSlowFlag(busy: boolean, afterMs = 4000): boolean {
   const [slow, setSlow] = useState(false);
   useEffect(() => {
-    if (!busy) {
-      setSlow(false);
-      return;
-    }
+    if (!busy) return;
     const t = setTimeout(() => setSlow(true), afterMs);
-    return () => clearTimeout(t);
+    return () => {
+      clearTimeout(t);
+      setSlow(false);
+    };
   }, [busy, afterMs]);
-  return slow;
+  return busy && slow;
 }

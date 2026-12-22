@@ -319,8 +319,13 @@ Notifications.setNotificationHandler({
  */
 export function useNow(on: boolean): number {
   const [now, setNow] = useState(() => Date.now());
+  // Catch up in the same render the timer starts or stops, so a stale time never shows.
+  const [wasOn, setWasOn] = useState(on);
+  if (wasOn !== on) {
+    setWasOn(on);
+    setNow(() => Date.now());
+  }
   useEffect(() => {
-    setNow(Date.now());
     if (!on) return;
     const t = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(t);

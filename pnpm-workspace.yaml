@@ -1,0 +1,10 @@
+# The app is its own pnpm root (like get-it-done-FE), so installing here never
+# touches the other folders of the parent workspace.
+packages:
+  - .
+minimumReleaseAgeExclude:
+  - '@types/three@0.188.0'
+# Expo and Metro expect a flat node_modules.
+nodeLinker: hoisted
+overrides:
+  lightningcss: 1.30.1
