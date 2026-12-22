@@ -5,6 +5,8 @@
  * Modes match the API: theme = light | dark | system (null = system).
  */
 
+import { Platform } from "react-native";
+
 export type AppTheme = "classic" | "calm" | "field";
 export type ThemeMode = "light" | "dark" | "system";
 export type Scheme = "light" | "dark";
@@ -38,6 +40,20 @@ export type Palette = {
   danger: string;
   completed: string;
   warning: string;
+};
+
+/** Extra roles from design B (Brand-forward). Derived for themes that don't set them. */
+export type Colors = Palette & {
+  /** Selected chip, tonal button, avatar, nav indicator */
+  soft: string;
+  /** Segmented track, pressed fill, close button disc */
+  tone: string;
+  /** Ring track and empty chart bars (3:1 on cards) */
+  empty: string;
+  /** Bottom sheet background */
+  sheet: string;
+  /** Bottom nav background */
+  nav: string;
 };
 
 export const PALETTES: Record<AppTheme, Record<Scheme, Palette>> = {
@@ -145,6 +161,66 @@ export const PALETTES: Record<AppTheme, Record<Scheme, Palette>> = {
   },
 };
 
+/**
+ * Design B "Brand-forward" Classic palette, Android only this round
+ * (iOS keeps the web palette). Values from the B detailed spec.
+ */
+const ANDROID_CLASSIC: Record<Scheme, Colors> = {
+  light: {
+    surface: "#F6F5F2",
+    raised: "#FFFFFF",
+    sunken: "#F0EEE9",
+    border: "#DCD8D0",
+    borderStrong: "#8A847A",
+    text: "#1C1B19",
+    textMuted: "#5E5A54",
+    accent: "#FEAD03",
+    onAccent: "#2A2100",
+    accentText: "#7F5601",
+    accentSubtle: "#FFE7B0",
+    danger: "#B3261E",
+    completed: "#2B8A46",
+    warning: "#A84A00",
+    soft: "#FFE7B0",
+    tone: "#F0EEE9",
+    empty: "#D9D5CC",
+    sheet: "#FFFFFF",
+    nav: "#FFFFFF",
+  },
+  dark: {
+    surface: "#121316",
+    raised: "#1C1E22",
+    sunken: "#25282E",
+    border: "#33373F",
+    borderStrong: "#6B7280",
+    text: "#F2F2F2",
+    textMuted: "#B0B5BD",
+    accent: "#FEAD03",
+    onAccent: "#2A2100",
+    accentText: "#FFC24D",
+    accentSubtle: "#3F2E06",
+    danger: "#FF8A80",
+    completed: "#53D86A",
+    warning: "#FBBF24",
+    soft: "#3F2E06",
+    tone: "#25282E",
+    empty: "#4A505A",
+    sheet: "#22252A",
+    nav: "#1A1C20",
+  },
+};
+
+function withExtras(p: Palette, scheme: Scheme): Colors {
+  return {
+    ...p,
+    soft: p.accentSubtle,
+    tone: p.sunken,
+    empty: scheme === "dark" ? p.borderStrong : p.border,
+    sheet: p.raised,
+    nav: p.raised,
+  };
+}
+
 /** Shape and type per family (web: --dash-r-card, --f-head, --r-ctl). */
 export type Shape = {
   cardRadius: number;
@@ -191,7 +267,7 @@ export type Theme = {
   appTheme: AppTheme;
   mode: ThemeMode;
   scheme: Scheme;
-  colors: Palette;
+  colors: Colors;
   shape: Shape;
 };
 
@@ -205,8 +281,14 @@ export function resolveTheme(
     appTheme,
     mode,
     scheme,
-    colors: PALETTES[appTheme][scheme],
-    shape: SHAPES[appTheme],
+    colors:
+      Platform.OS === "android" && appTheme === "classic"
+        ? ANDROID_CLASSIC[scheme]
+        : withExtras(PALETTES[appTheme][scheme], scheme),
+    shape:
+      Platform.OS === "android" && appTheme === "classic"
+        ? { ...SHAPES.classic, cardRadius: 16, controlRadius: 24 }
+        : SHAPES[appTheme],
   };
 }
 
