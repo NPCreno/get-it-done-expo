@@ -12,6 +12,7 @@ import Animated, {
   withRepeat,
   withSequence,
   withTiming,
+  type SharedValue,
 } from "react-native-reanimated";
 import * as Haptics from "expo-haptics";
 import { AppText, IconButton, Segmented } from "@/components/ui";
@@ -34,8 +35,11 @@ export function EditableWidget({
   editing,
   rects,
   onDragStart,
-  onDragMove,
+  onDragTarget,
   onDragEnd,
+  frozen,
+  fromIndex,
+  target,
   dragging,
   onMove,
   onRemove,
@@ -51,8 +55,14 @@ export function EditableWidget({
   rects: { current: Map<string, LayoutRectangle> };
   /** Drag: long-press began on this cell. */
   onDragStart: (id: string) => void;
-  /** Drag: finger moved by tx, ty from where it began. */
-  onDragMove: (id: string, tx: number, ty: number) => void;
+  /** Drag: the finger is over the slot at this index of the frozen order (called only when it changes). */
+  onDragTarget: (id: string, to: number) => void;
+  /** Cell rects frozen at drag start, in the frozen order (x, y, w, h). Read on the UI thread. */
+  frozen: SharedValue<number[][]>;
+  /** Index of the dragged cell in the frozen order. */
+  fromIndex: SharedValue<number>;
+  /** Slot index the preview shows now. */
+  target: SharedValue<number>;
   /** Drag: released (commit) or cancelled. */
   onDragEnd: (id: string, commit: boolean) => void;
   /** This cell is the one being dragged. */
@@ -88,7 +98,7 @@ export function EditableWidget({
     void Haptics.selectionAsync();
     onDragStart(id);
   };
-  const move = (tx: number, ty: number) => onDragMove(id, tx, ty);
+  const retarget = (to: number) => onDragTarget(id, to);
   const finish = (commit: boolean) => onDragEnd(id, commit);
 
   const pan = Gesture.Pan()
@@ -99,7 +109,30 @@ export function EditableWidget({
       runOnJS(start)();
     })
     .onUpdate((e) => {
-      runOnJS(move)(e.translationX, e.translationY);
+      // Hit test on the UI thread against the frozen rects; tell JS only when the slot changes,
+      // so the JS thread is never flooded with one call per frame (that was the ~1 s lag).
+      const rs = frozen.value;
+      const me = rs[fromIndex.value];
+      if (!me) return;
+      const cx = me[0] + me[2] / 2 + e.translationX;
+      const cy = me[1] + me[3] / 2 + e.translationY;
+      let to = -1;
+      let best = 1e12;
+      for (let i = 0; i < rs.length; i++) {
+        const r = rs[i];
+        const inside = cx >= r[0] && cx <= r[0] + r[2] && cy >= r[1] && cy <= r[1] + r[3];
+        const dx = cx - (r[0] + r[2] / 2);
+        const dy = cy - (r[1] + r[3] / 2);
+        const d = inside ? -1 : dx * dx + dy * dy;
+        if (d < best) {
+          best = d;
+          to = i;
+        }
+      }
+      if (to >= 0 && to !== target.value) {
+        target.value = to;
+        runOnJS(retarget)(to);
+      }
     })
     .onEnd((_e, success) => {
       runOnJS(finish)(success);

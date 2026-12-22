@@ -21,6 +21,7 @@ import { EditableWidget } from "@/components/today/EditableWidget";
 import { DayCarousel } from "@/components/today/DayCarousel";
 import { useWidgetLayout, type WidgetId, type WidgetSlot } from "@/components/today/registry";
 import * as Haptics from "expo-haptics";
+import { useSharedValue } from "react-native-reanimated";
 import {
   BoardWidget,
   ByProjectWidget,
@@ -78,42 +79,40 @@ export default function TodayScreen() {
       : layout.slots;
   const rects = useRef(new Map<string, LayoutRectangle>());
 
-  const onDragStart = useCallback((id: string) => {
-    const order = useWidgetLayout.getState().slots;
-    // Freeze the cell rects at the start: targets come from where cells were, so
-    // the preview never feeds back into the hit test (no jitter, no ping-pong).
-    snap.current = { order, rects: new Map(rects.current) };
-    setDraggingId(id);
-    previewRef.current = order;
-    setPreview(order);
-  }, []);
+  const frozen = useSharedValue<number[][]>([]);
+  const fromIndex = useSharedValue(-1);
+  const target = useSharedValue(-1);
 
-  const onDragMove = useCallback((id: string, tx: number, ty: number) => {
+  const onDragStart = useCallback(
+    (id: string) => {
+      const order = useWidgetLayout.getState().slots;
+      // Freeze the cell rects at the start: targets come from where cells were, so
+      // the preview never feeds back into the hit test (no jitter, no ping-pong).
+      const r = new Map(rects.current);
+      snap.current = { order, rects: r };
+      const from = order.findIndex((x) => x.id === id);
+      frozen.value = order.map((x) => {
+        const c = r.get(x.id);
+        return c ? [c.x, c.y, c.width, c.height] : [0, 0, 0, 0];
+      });
+      fromIndex.value = from;
+      target.value = from;
+      setDraggingId(id);
+      previewRef.current = order;
+      setPreview(order);
+    },
+    [frozen, fromIndex, target],
+  );
+
+  /** The UI-thread hit test found a new slot: show the order with the widget there. */
+  const onDragTarget = useCallback((id: string, to: number) => {
     const s = snap.current;
     if (!s) return;
-    const me = s.rects.get(id);
-    if (!me) return;
-    const cx = me.x + me.width / 2 + tx;
-    const cy = me.y + me.height / 2 + ty;
-    let to = -1;
-    let best = Number.MAX_VALUE;
-    s.order.forEach((slot, i) => {
-      const r = s.rects.get(slot.id);
-      if (!r) return;
-      const inside = cx >= r.x && cx <= r.x + r.width && cy >= r.y && cy <= r.y + r.height;
-      const d = inside ? -1 : Math.hypot(cx - (r.x + r.width / 2), cy - (r.y + r.height / 2));
-      if (d < best) {
-        best = d;
-        to = i;
-      }
-    });
     const from = s.order.findIndex((x) => x.id === id);
-    if (to < 0 || from < 0) return;
+    if (from < 0 || to < 0 || to >= s.order.length) return;
     const next = [...s.order];
     const [it] = next.splice(from, 1);
     next.splice(to, 0, it);
-    const cur = previewRef.current;
-    if (cur && cur.every((x, i) => x.id === next[i].id)) return;
     void Haptics.selectionAsync();
     previewRef.current = next;
     setPreview(next);
@@ -192,6 +191,17 @@ export default function TodayScreen() {
     onRetry: () => void day.refetch(),
     isToday,
     dayLabel,
+  };
+
+  // While a drag is on, reuse each widget's last element: React skips re-rendering an
+  // identical element, so a reorder only moves cells instead of redrawing every widget.
+  const cache = useRef(new Map<WidgetId, ReturnType<typeof render>>());
+  const content = (id: WidgetId) => {
+    const hit = cache.current.get(id);
+    if (draggingId && hit) return hit;
+    const el = render(id);
+    cache.current.set(id, el);
+    return el;
   };
 
   const render = (id: WidgetId) => {
@@ -347,14 +357,17 @@ export default function TodayScreen() {
               editing={editing}
               rects={rects}
               onDragStart={onDragStart}
-              onDragMove={onDragMove}
+              onDragTarget={onDragTarget}
               onDragEnd={onDragEnd}
+              frozen={frozen}
+              fromIndex={fromIndex}
+              target={target}
               dragging={draggingId === slot.id}
               onMove={layout.move}
               onRemove={() => layout.remove(slot.id)}
               onSize={(size) => layout.setSize(slot.id, size)}
             >
-              {render(slot.id)}
+              {content(slot.id)}
             </EditableWidget>
           ))}
         </View>
