@@ -82,6 +82,16 @@ Expo Go covers everything except the Android notification action buttons, which 
 - [ ] Profile: initials avatar, Theme row opens the theme picker, What's new shows the version, Sign out is outlined red.
 - [ ] Dark mode: ring track and empty bars stay visible (#4A505A).
 
+## Repeating tasks, live drag, check animation (Dec 22)
+
+- [ ] New task: Repeat Daily / Weekly (pick days) / Monthly, Ends Never or on a date; Priority hides for repeats. Title reads "New repeating task".
+- [ ] The new repeat shows once in Tasks > Repeating (badge, "Today" or "Next Thu 17"), not as a copy per day.
+- [ ] A board shows REPEATING above Up next with "1 due today · N total", "+ New repeating", collapse, and Show more after 3.
+- [ ] A row not due today has a dashed check you can't tick; due today ticks and shows "Done · Next …".
+- [ ] Swipe Delete on a repeat asks "Only today's" or "Every repeat".
+- [ ] Edit widgets: while dragging, the other widgets slide out of the way at once; releasing keeps the order.
+- [ ] Ticking a task plays the ripple (ring sweep, fill, tick, ripple ring) with a light tap and a success buzz; unticking sweeps back. Classic fills amber, Calm and Field green. With Remove animations on, it fades in 100 ms.
+
 ## Accessibility
 
 - [ ] VoiceOver / TalkBack read task rows and offer Done / Delete actions.

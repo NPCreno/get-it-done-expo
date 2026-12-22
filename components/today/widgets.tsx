@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, TextInput, View } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
 import Svg, { Circle } from "react-native-svg";
 import { AppText, Button, Heading, Segmented } from "@/components/ui";
+import { DoneCheck } from "@/components/DoneCheck";
 import { WidgetBody, WidgetCard } from "@/components/today/WidgetCard";
 import { addDays, dayKey, isLateDue, startOfWeek, timeLabel } from "@/lib/dates";
 import type { Task } from "@/lib/api/tasks";
@@ -113,30 +113,6 @@ export function DoneWidget({
 
 /* --------------------------------------------------------- Today's tasks */
 
-function Check({ on }: { on: boolean }) {
-  const { colors } = useTheme();
-  return (
-    <View
-      style={{
-        width: 22,
-        height: 22,
-        borderRadius: 11,
-        borderWidth: 2,
-        borderColor: on ? colors.completed : colors.borderStrong,
-        backgroundColor: on ? colors.completed : "transparent",
-        alignItems: "center",
-        justifyContent: "center",
-      }}
-    >
-      {on ? (
-        <AppText size={13} bold style={{ color: colors.onAccent, lineHeight: 15 }}>
-          ✓
-        </AppText>
-      ) : null}
-    </View>
-  );
-}
-
 export function TasksWidget({
   tasks,
   loading,
@@ -172,25 +148,19 @@ export function TasksWidget({
             const late = !done && isLateDue(t.due_date);
             const when = timeLabel(t.due_date) || (t.due_date ? "Today" : "Any time");
             return (
-              <Pressable
+              <View
                 key={t.task_id}
-                accessibilityRole="checkbox"
-                accessibilityState={{ checked: done }}
-                accessibilityLabel={`${t.title}${t.project_title ? `, ${t.project_title}` : ""}, ${when}`}
-                onPress={() => {
-                  void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                  toggle.mutate({ task: t, done: !done });
-                }}
                 style={{
                   flexDirection: "row",
                   alignItems: "center",
-                  gap: 12,
-                  paddingVertical: 8,
+                  gap: 6,
+                  marginLeft: -10,
+                  paddingVertical: 2,
                   borderTopWidth: i === 0 ? 0 : 1,
                   borderTopColor: colors.border,
                 }}
               >
-                <Check on={done} />
+                <DoneCheck done={done} title={t.title} onToggle={() => toggle.mutate({ task: t, done: !done })} />
                 <View style={{ flex: 1 }}>
                   <AppText
                     numberOfLines={1}
@@ -207,7 +177,7 @@ export function TasksWidget({
                 <AppText size={12} tone={late ? "danger" : "muted"}>
                   {late && !timeLabel(t.due_date) ? "Late" : when}
                 </AppText>
-              </Pressable>
+              </View>
             );
           })
         )}

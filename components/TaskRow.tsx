@@ -6,31 +6,11 @@ import ReanimatedSwipeable, {
 import * as Haptics from "expo-haptics";
 import Feather from "@expo/vector-icons/Feather";
 import { AppText } from "@/components/ui";
+import { DoneCheck, NotDueCheck } from "@/components/DoneCheck";
 import type { RepeatRowInfo } from "@/lib/repeating";
 import { dueLabel, isLateDue } from "@/lib/dates";
 import type { Task } from "@/lib/api/tasks";
 import { useTheme } from "@/theme/ThemeProvider";
-
-function Check({ on }: { on: boolean }) {
-  const { colors } = useTheme();
-  return (
-    <View
-      style={[
-        styles.check,
-        {
-          borderColor: on ? colors.completed : colors.borderStrong,
-          backgroundColor: on ? colors.completed : "transparent",
-        },
-      ]}
-    >
-      {on ? (
-        <AppText size={13} bold style={{ color: colors.onAccent, lineHeight: 15 }}>
-          ✓
-        </AppText>
-      ) : null}
-    </View>
-  );
-}
 
 /**
  * One task. Tap the circle to check it off. Swipe left for Done and Delete
@@ -97,24 +77,9 @@ export function TaskRow({
         }}
       >
         {canCheck ? (
-          <Pressable
-            accessibilityRole="checkbox"
-            accessibilityState={{ checked: done }}
-            accessibilityLabel={task.title}
-            hitSlop={12}
-            onPress={() => {
-              void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              onToggle(!done);
-            }}
-          >
-            <Check on={done} />
-          </Pressable>
+          <DoneCheck done={done} title={task.title} onToggle={() => onToggle(!done)} />
         ) : (
-          <View
-            accessible
-            accessibilityLabel={`${task.title}: not due today`}
-            style={[styles.check, { borderColor: colors.borderStrong, borderStyle: "dashed", opacity: 0.7 }]}
-          />
+          <NotDueCheck title={task.title} />
         )}
         <View style={{ flex: 1, gap: 2 }}>
           <AppText
@@ -181,19 +146,12 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 12,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    minHeight: 56,
+    gap: 8,
+    paddingLeft: 8,
+    paddingRight: 16,
+    paddingVertical: 6,
+    minHeight: 60,
     borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  check: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    borderWidth: 2,
-    alignItems: "center",
-    justifyContent: "center",
   },
   action: { width: 84, alignItems: "center", justifyContent: "center" },
 });
