@@ -67,6 +67,16 @@ Expo Go covers everything except the Android notification action buttons, which 
 - [ ] What's new opens the 1.0.0 notes.
 - [ ] App icon and splash show the amber check (needs a dev or preview build; Expo Go shows its own).
 
+## Android design B (emulator)
+
+- [ ] Today: big title with date, ••• opens edit; scrolling shows the 56 dp bar and collapses the New task FAB to a round +; scrolling up expands it.
+- [ ] Edit widgets: dashed amber outline, footer with grip, Small/Wide toggle, red remove; Add and Done beside the title.
+- [ ] Tasks: All / Today / Overdue chips filter the list; with no tasks, "A clean slate" shows both buttons.
+- [ ] Projects: board name as title, board pill opens the picker with a New project row; New project sheet creates a board and opens it.
+- [ ] New task / Focus / Add widget sheets: X closes, full-width primary at the bottom, 28 dp corners.
+- [ ] Profile: initials avatar, Theme row opens the theme picker, What's new shows the version, Sign out is outlined red.
+- [ ] Dark mode: ring track and empty bars stay visible (#4A505A).
+
 ## Accessibility
 
 - [ ] VoiceOver / TalkBack read task rows and offer Done / Delete actions.
