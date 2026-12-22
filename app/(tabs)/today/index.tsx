@@ -19,7 +19,8 @@ import {
 } from "@/components/BigHeader";
 import { EditableWidget } from "@/components/today/EditableWidget";
 import { DayCarousel } from "@/components/today/DayCarousel";
-import { useWidgetLayout, type WidgetId } from "@/components/today/registry";
+import { useWidgetLayout, type WidgetId, type WidgetSlot } from "@/components/today/registry";
+import * as Haptics from "expo-haptics";
 import {
   BoardWidget,
   ByProjectWidget,
@@ -61,15 +62,84 @@ export default function TodayScreen() {
   const focusLive = useFocus(
     (f) => f.state.phase === "running" || f.state.phase === "paused",
   );
-  const slots =
-    focusLive && !editing
+  // Drag preview (web bulletin board): the order the grid would have if the widget
+  // were dropped now. Shown while dragging, saved on release, dropped on cancel.
+  const [preview, setPreview] = useState<WidgetSlot[] | null>(null);
+  const [draggingId, setDraggingId] = useState<string | null>(null);
+  const snap = useRef<{ order: WidgetSlot[]; rects: Map<string, LayoutRectangle> } | null>(null);
+  const previewRef = useRef<WidgetSlot[] | null>(null);
+  const slots = preview
+    ? preview
+    : focusLive && !editing
       ? [
           { id: "focus" as const, size: "small" as const },
           ...layout.slots.filter((x) => x.id !== "focus"),
         ]
       : layout.slots;
   const rects = useRef(new Map<string, LayoutRectangle>());
-  const ids = slots.map((x) => x.id);
+
+  const onDragStart = useCallback((id: string) => {
+    const order = useWidgetLayout.getState().slots;
+    // Freeze the cell rects at the start: targets come from where cells were, so
+    // the preview never feeds back into the hit test (no jitter, no ping-pong).
+    snap.current = { order, rects: new Map(rects.current) };
+    setDraggingId(id);
+    previewRef.current = order;
+    setPreview(order);
+  }, []);
+
+  const onDragMove = useCallback((id: string, tx: number, ty: number) => {
+    const s = snap.current;
+    if (!s) return;
+    const me = s.rects.get(id);
+    if (!me) return;
+    const cx = me.x + me.width / 2 + tx;
+    const cy = me.y + me.height / 2 + ty;
+    let to = -1;
+    let best = Number.MAX_VALUE;
+    s.order.forEach((slot, i) => {
+      const r = s.rects.get(slot.id);
+      if (!r) return;
+      const inside = cx >= r.x && cx <= r.x + r.width && cy >= r.y && cy <= r.y + r.height;
+      const d = inside ? -1 : Math.hypot(cx - (r.x + r.width / 2), cy - (r.y + r.height / 2));
+      if (d < best) {
+        best = d;
+        to = i;
+      }
+    });
+    const from = s.order.findIndex((x) => x.id === id);
+    if (to < 0 || from < 0) return;
+    const next = [...s.order];
+    const [it] = next.splice(from, 1);
+    next.splice(to, 0, it);
+    const cur = previewRef.current;
+    if (cur && cur.every((x, i) => x.id === next[i].id)) return;
+    void Haptics.selectionAsync();
+    previewRef.current = next;
+    setPreview(next);
+  }, []);
+
+  const onDragEnd = useCallback(
+    (id: string, commit: boolean) => {
+      const s = snap.current;
+      const cur = previewRef.current;
+      if (!s) return;
+      snap.current = null;
+      previewRef.current = null;
+      if (commit && cur) {
+        const from = s.order.findIndex((x) => x.id === id);
+        const to = cur.findIndex((x) => x.id === id);
+        if (from >= 0 && to >= 0 && from !== to) {
+          void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+          // Save first, then drop the preview, so the grid never flashes the old order.
+          useWidgetLayout.getState().move(from, to);
+        }
+      }
+      setDraggingId(null);
+      setPreview(null);
+    },
+    [],
+  );
 
   useEffect(() => {
     void useWidgetLayout.getState().load();
@@ -196,6 +266,7 @@ export default function TodayScreen() {
         contentInsetAdjustmentBehavior="automatic"
         onScroll={android ? header.onScroll : undefined}
         scrollEventThrottle={16}
+        scrollEnabled={!draggingId}
         keyboardDismissMode="interactive"
         style={{ backgroundColor: colors.surface }}
         contentContainerStyle={{ paddingBottom: 120, gap: 14 }}
@@ -275,7 +346,10 @@ export default function TodayScreen() {
               width={slot.size === "small" ? small : "100%"}
               editing={editing}
               rects={rects}
-              ids={ids}
+              onDragStart={onDragStart}
+              onDragMove={onDragMove}
+              onDragEnd={onDragEnd}
+              dragging={draggingId === slot.id}
               onMove={layout.move}
               onRemove={() => layout.remove(slot.id)}
               onSize={(size) => layout.setSize(slot.id, size)}
