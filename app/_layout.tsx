@@ -4,12 +4,12 @@ import { Manrope_400Regular, Manrope_700Bold } from "@expo-google-fonts/manrope"
 import { Poppins_600SemiBold } from "@expo-google-fonts/poppins";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useFonts } from "expo-font";
-import { Stack } from "expo-router";
+import { router, Stack } from "expo-router";
 import { startFocusWiring, useFocus } from "@/lib/focus";
 import { useTimerStyle } from "@/lib/timerStyle";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Platform } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
@@ -47,6 +47,13 @@ function RootStack() {
   const theme = useTheme();
   const status = useSession((s) => s.status);
   const signedIn = status === "signedIn";
+  // Signing in swaps the auth screens for the tabs. The "/" redirect can run before the
+  // tabs are registered and then does nothing (blank screen), so go there once they are.
+  const wasSignedIn = useRef(signedIn);
+  useEffect(() => {
+    if (signedIn && !wasSignedIn.current) router.replace("/today");
+    wasSignedIn.current = signedIn;
+  }, [signedIn]);
   // Focus timer: restore it, finish it if its end passed, handle notification buttons.
   useEffect(() => (signedIn ? startFocusWiring() : undefined), [signedIn]);
   useEffect(() => {
