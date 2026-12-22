@@ -1,5 +1,6 @@
 import { useEffect, type ReactNode } from "react";
-import { Pressable, View, type LayoutRectangle } from "react-native";
+import { Platform, View, type LayoutRectangle } from "react-native";
+import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Animated, {
   LinearTransition,
@@ -13,12 +14,13 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import * as Haptics from "expo-haptics";
-import { AppText } from "@/components/ui";
+import { AppText, IconButton, Segmented } from "@/components/ui";
+import { EditFooter } from "@/components/today/WidgetCard";
 import { WIDGETS, type WidgetSlot } from "@/components/today/registry";
 import { useTheme } from "@/theme/ThemeProvider";
 
 /**
- * One grid cell. In edit mode it wiggles, shows remove and Small/Wide, and can
+ * One grid cell. In edit mode it shows a footer (grip, Small/Wide, remove), and can
  * be dragged (hold, then move) to a new place. Accessibility actions move it
  * earlier or later without dragging.
  */
@@ -55,7 +57,8 @@ export function EditableWidget({
   const info = WIDGETS[slot.id];
 
   useEffect(() => {
-    if (editing && !reduce) {
+    // iOS keeps the wiggle; Android (design B) marks edit mode with a dashed outline.
+    if (editing && !reduce && Platform.OS === "ios") {
       const start = index % 2 === 0 ? 1 : -1;
       tilt.value = withRepeat(
         withSequence(withTiming(1.1 * start, { duration: 120 }), withTiming(-1.1 * start, { duration: 120 })),
@@ -113,6 +116,55 @@ export function EditableWidget({
       lifted.value = withTiming(0, { duration: 120 });
     });
 
+  const wide = slot.size === "wide";
+  const sizeToggle =
+    info.sizes.length > 1 ? (
+      <Segmented
+        compact={wide}
+        label="Size"
+        value={slot.size}
+        onChange={onSize}
+        options={info.sizes.map((s) => ({ value: s, label: s === "small" ? "Small" : "Wide" }))}
+      />
+    ) : (
+      <AppText size={13} tone="muted" bold>
+        {slot.size === "small" ? "Small only" : "Wide only"}
+      </AppText>
+    );
+  const grip = (
+    <View
+      accessible
+      accessibilityLabel="Hold and drag to reorder"
+      style={{ width: 48, height: 48, alignItems: "center", justifyContent: "center" }}
+    >
+      <MaterialIcons name="drag-indicator" size={22} color={colors.textMuted} />
+    </View>
+  );
+  const remove = (
+    <IconButton name="minus" label={`Remove ${info.name}`} onPress={onRemove} color={colors.danger} disc={32} size={18} />
+  );
+  // Design B edit footer: grip 48 · size toggle 40 in 48 · remove 48, above a 1 dp line.
+  // Small cells are too narrow for one row, so the toggle gets its own row.
+  const footer = (
+    <View style={{ marginHorizontal: -8, marginBottom: -8, paddingTop: 8, borderTopWidth: 1, borderTopColor: colors.border, gap: 4 }}>
+      {wide ? (
+        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+          {grip}
+          {sizeToggle}
+          {remove}
+        </View>
+      ) : (
+        <>
+          <View style={{ paddingHorizontal: 8 }}>{sizeToggle}</View>
+          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+            {grip}
+            {remove}
+          </View>
+        </>
+      )}
+    </View>
+  );
+
   const style = useAnimatedStyle(() => ({
     zIndex: lifted.value > 0 ? 10 : 0,
     transform: [
@@ -148,62 +200,9 @@ export function EditableWidget({
           else if (a === "remove") onRemove();
         }}
       >
-        <View pointerEvents={editing ? "none" : "auto"} style={{ flexGrow: 1 }}>
-          {children}
-        </View>
-        {editing ? (
-          <>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={`Remove ${info.name}`}
-              hitSlop={8}
-              onPress={onRemove}
-              style={{
-                position: "absolute",
-                top: -8,
-                left: -8,
-                width: 26,
-                height: 26,
-                borderRadius: 13,
-                backgroundColor: colors.borderStrong,
-                alignItems: "center",
-                justifyContent: "center",
-              }}
-            >
-              <AppText bold size={16} style={{ color: colors.surface, lineHeight: 18 }}>
-                −
-              </AppText>
-            </Pressable>
-            <View style={{ position: "absolute", right: 10, bottom: 10, flexDirection: "row", gap: 4 }}>
-              {info.sizes.length > 1 ? (
-                info.sizes.map((s) => (
-                  <Pressable
-                    key={s}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: slot.size === s }}
-                    onPress={() => onSize(s)}
-                    style={{
-                      paddingHorizontal: 10,
-                      paddingVertical: 4,
-                      borderRadius: 999,
-                      backgroundColor: slot.size === s ? colors.accent : colors.sunken,
-                    }}
-                  >
-                    <AppText size={12} bold style={{ color: slot.size === s ? colors.onAccent : colors.text }}>
-                      {s === "small" ? "Small" : "Wide"}
-                    </AppText>
-                  </Pressable>
-                ))
-              ) : (
-                <View style={{ paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, backgroundColor: colors.sunken }}>
-                  <AppText size={12} tone="muted" bold>
-                    {slot.size === "small" ? "Small" : "Wide"}
-                  </AppText>
-                </View>
-              )}
-            </View>
-          </>
-        ) : null}
+        <EditFooter.Provider value={editing ? footer : null}>
+          <View style={{ flexGrow: 1 }}>{children}</View>
+        </EditFooter.Provider>
       </Animated.View>
     </GestureDetector>
   );

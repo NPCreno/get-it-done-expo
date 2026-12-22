@@ -4,7 +4,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
 import Svg, { Circle } from "react-native-svg";
-import { AppText, Heading } from "@/components/ui";
+import { AppText, Button, Heading, Segmented } from "@/components/ui";
 import { WidgetBody, WidgetCard } from "@/components/today/WidgetCard";
 import { addDays, dayKey, isLateDue, startOfWeek, timeLabel } from "@/lib/dates";
 import type { Task } from "@/lib/api/tasks";
@@ -44,7 +44,7 @@ export function StreakWidget() {
 
 /* -------------------------------------------------------------- Done ring */
 
-function Ring({ done, total, size = 64 }: { done: number; total: number; size?: number }) {
+function Ring({ done, total, size = 56 }: { done: number; total: number; size?: number }) {
   const { colors } = useTheme();
   const stroke = 7;
   const r = (size - stroke) / 2;
@@ -52,7 +52,7 @@ function Ring({ done, total, size = 64 }: { done: number; total: number; size?: 
   const part = total > 0 ? Math.min(1, done / total) : 0;
   return (
     <Svg width={size} height={size} accessibilityElementsHidden importantForAccessibility="no">
-      <Circle cx={size / 2} cy={size / 2} r={r} stroke={colors.sunken} strokeWidth={stroke} fill="none" />
+      <Circle cx={size / 2} cy={size / 2} r={r} stroke={colors.empty} strokeWidth={stroke} fill="none" />
       <Circle
         cx={size / 2}
         cy={size / 2}
@@ -92,16 +92,16 @@ export function DoneWidget({
     <WidgetCard title={isToday ? "Done today" : `Done ${dayLabel}`}>
       <WidgetBody loading={loading} error={error} onRetry={onRetry}>
         <View
-          style={{ flexDirection: "row", alignItems: "center", gap: 10 }}
+          style={{ flexDirection: "row", alignItems: "center", gap: 16 }}
           accessible
           accessibilityLabel={`${done} of ${total} done`}
         >
           <Ring done={done} total={total} />
-          <View>
-            <Heading size={24}>
-              {done}/{total}
-            </Heading>
-            <AppText size={12} tone="muted">
+          <View style={{ gap: 2, flexShrink: 1 }}>
+            <AppText size={18} bold>
+              {done} of {total}
+            </AppText>
+            <AppText size={13} tone="muted">
               {total === 0 ? "Nothing planned" : left === 0 ? "All done" : `${left} to go`}
             </AppText>
           </View>
@@ -260,30 +260,18 @@ export function TrendWidget() {
 
   return (
     <WidgetCard title="Completion trend">
-      <View style={{ position: "absolute", right: 14, top: 10, flexDirection: "row", gap: 4 }}>
-        {(["week", "month"] as const).map((r) => (
-          <Pressable
-            key={r}
-            accessibilityRole="button"
-            accessibilityState={{ selected: range === r }}
-            onPress={() => setRange(r)}
-            hitSlop={6}
-            style={{
-              paddingHorizontal: 10,
-              paddingVertical: 3,
-              borderRadius: 999,
-              backgroundColor: range === r ? colors.accentSubtle : "transparent",
-            }}
-          >
-            <AppText size={12} bold tone={range === r ? "accent" : "muted"}>
-              {r === "week" ? "Week" : "Month"}
-            </AppText>
-          </Pressable>
-        ))}
-      </View>
+      <Segmented
+        label="Range"
+        value={range}
+        onChange={setRange}
+        options={[
+          { value: "week", label: "Week" },
+          { value: "month", label: "Month" },
+        ]}
+      />
       <WidgetBody loading={q.isPending} error={q.error} onRetry={() => void q.refetch()}>
         <View
-          style={{ flexDirection: "row", alignItems: "flex-end", height: 92, gap: range === "week" ? 10 : 3 }}
+          style={{ flexDirection: "row", alignItems: "flex-end", height: 70, gap: range === "week" ? 6 : 2 }}
           accessible
           accessibilityLabel={`${total} tasks done this ${range}`}
         >
@@ -292,12 +280,12 @@ export function TrendWidget() {
               <View
                 style={{
                   width: "100%",
-                  height: Math.max(4, (b.v / max) * 70),
-                  borderRadius: 6,
-                  backgroundColor: b.key === todayKey ? colors.accent : b.v > 0 ? colors.accentSubtle : colors.sunken,
+                  height: Math.max(5, (b.v / max) * 48),
+                  borderRadius: 3,
+                  backgroundColor: b.v > 0 ? colors.accent : colors.empty,
                 }}
               />
-              <AppText size={11} tone="muted" style={{ height: 14 }}>
+              <AppText size={11} tone={b.key === todayKey ? "default" : "muted"} bold={b.key === todayKey} style={{ height: 14 }}>
                 {b.label}
               </AppText>
             </View>
@@ -333,21 +321,26 @@ function useTick(on: boolean) {
   }, [on]);
 }
 
+/** 48 dp tall pill: primary amber or tonal. */
 function SmallButton({ label, onPress, primary }: { label: string; onPress: () => void; primary?: boolean }) {
   const { colors } = useTheme();
   return (
     <Pressable
       accessibilityRole="button"
       onPress={onPress}
-      hitSlop={4}
+      android_ripple={{ color: colors.tone }}
       style={{
-        paddingHorizontal: 12,
-        paddingVertical: 6,
-        borderRadius: 999,
-        backgroundColor: primary ? colors.accent : colors.sunken,
+        minHeight: 48,
+        minWidth: 48,
+        paddingHorizontal: 16,
+        borderRadius: 24,
+        overflow: "hidden",
+        alignItems: "center",
+        justifyContent: "center",
+        backgroundColor: primary ? colors.accent : colors.soft,
       }}
     >
-      <AppText size={13} bold style={{ color: primary ? colors.onAccent : colors.text }}>
+      <AppText size={14} bold style={{ color: primary ? colors.onAccent : colors.text }}>
         {label}
       </AppText>
     </Pressable>
@@ -367,7 +360,7 @@ export function FocusWidget() {
     return (
       <WidgetCard title={s.phase === "running" ? "Focus · running" : "Focus · paused"}>
         <View accessible accessibilityLiveRegion="polite" accessibilityLabel={`${mmss(left)} left`}>
-          <Heading size={28}>{mmss(left)}</Heading>
+          <Heading size={32}>{mmss(left)}</Heading>
         </View>
         {s.taskTitle ? (
           <AppText size={12} tone="muted" numberOfLines={1}>
@@ -401,10 +394,8 @@ export function FocusWidget() {
   }
   return (
     <WidgetCard title="Focus">
-      <Heading size={28}>25:00</Heading>
-      <View style={{ flexDirection: "row" }}>
-        <SmallButton label="Start" primary onPress={() => router.push("/focus")} />
-      </View>
+      <Heading size={32}>25:00</Heading>
+      <Button label="Start 25 min" full onPress={() => router.push("/focus")} />
     </WidgetCard>
   );
 }

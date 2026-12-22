@@ -108,7 +108,8 @@ export function Button({
   loading?: boolean;
   disabled?: boolean;
   icon?: ReactNode | IconName;
-  size?: "md" | "lg";
+  /** sm: 40 tall inside a 48 band (header actions); md 48; lg 52 (sheet primary) */
+  size?: "sm" | "md" | "lg";
   full?: boolean;
   accessibilityLabel?: string;
 }) {
@@ -126,7 +127,7 @@ export function Button({
           : colors.text;
   const border = k === "outline" || k === "danger" ? colors.border : bg;
   const off = disabled || loading;
-  const height = size === "lg" ? 52 : 48;
+  const height = size === "lg" ? 52 : size === "sm" ? 40 : 48;
   // Plain style array, not a function: NativeWind's interop drops
   // function-style `style` on Pressable, which left buttons unstyled.
   const [pressed, setPressed] = useState(false);
@@ -146,7 +147,8 @@ export function Button({
         styles.button,
         {
           minHeight: height,
-          paddingHorizontal: k === "text" ? 8 : 24,
+          paddingHorizontal: k === "text" ? 8 : size === "sm" ? 16 : 24,
+          marginVertical: size === "sm" ? 4 : 0,
           backgroundColor: bg,
           borderRadius: Math.min(shape.controlRadius, height / 2),
           borderColor: border,
@@ -161,7 +163,7 @@ export function Button({
       <Text
         style={{
           color: fg,
-          fontSize: size === "lg" ? 16 : k === "text" ? 14 : 15,
+          fontSize: size === "lg" ? 16 : k === "text" || size === "sm" ? 14 : 15,
           fontFamily: appTheme === "classic" && k !== "text" ? "Lato_900Black" : shape.bodyBoldFont,
         }}
       >

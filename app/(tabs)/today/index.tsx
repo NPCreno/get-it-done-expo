@@ -1,9 +1,22 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Platform, Pressable, RefreshControl, ScrollView, View, useWindowDimensions, type LayoutRectangle } from "react-native";
+import {
+  Platform,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  View,
+  useWindowDimensions,
+  type LayoutRectangle,
+} from "react-native";
 import { Stack, router } from "expo-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { Fab, HeaderAddButton } from "@/components/AddTaskButton";
-import { AppText, Button } from "@/components/ui";
+import { AppText, Button, IconButton } from "@/components/ui";
+import {
+  BigTitle,
+  HeaderOverlay,
+  useHeaderScroll,
+} from "@/components/BigHeader";
 import { EditableWidget } from "@/components/today/EditableWidget";
 import { DayCarousel } from "@/components/today/DayCarousel";
 import { useWidgetLayout, type WidgetId } from "@/components/today/registry";
@@ -19,7 +32,13 @@ import {
   TrendWidget,
   WinsWidget,
 } from "@/components/today/widgets";
-import { monthShort, monthYear, sameDay, startOfDay, weekdayShort } from "@/lib/dates";
+import {
+  monthShort,
+  monthYear,
+  sameDay,
+  startOfDay,
+  weekdayShort,
+} from "@/lib/dates";
 import { useFocus } from "@/lib/focus";
 import { useDayTasks, useUserId } from "@/lib/queries";
 import { useTheme } from "@/theme/ThemeProvider";
@@ -29,6 +48,8 @@ const GAP = 12;
 
 export default function TodayScreen() {
   const { colors } = useTheme();
+  const android = Platform.OS === "android";
+  const header = useHeaderScroll();
   const { width } = useWindowDimensions();
   const client = useQueryClient();
   const uid = useUserId();
@@ -37,7 +58,9 @@ export default function TodayScreen() {
   const layout = useWidgetLayout();
   const { editing } = layout;
   // A running timer moves the Focus widget first (and shows it even if removed).
-  const focusLive = useFocus((f) => f.state.phase === "running" || f.state.phase === "paused");
+  const focusLive = useFocus(
+    (f) => f.state.phase === "running" || f.state.phase === "paused",
+  );
   const slots =
     focusLive && !editing
       ? [
@@ -55,6 +78,26 @@ export default function TodayScreen() {
   const today = startOfDay(new Date());
   const isToday = sameDay(selected, today);
   const dayLabel = `${weekdayShort(selected)} ${selected.getDate()} ${monthShort(selected)}`;
+  const todayLabel = `${weekdayShort(today)} ${today.getDate()} ${monthShort(today)}`;
+  const editButton = (
+    <IconButton
+      name="more-horizontal"
+      label="Edit widgets"
+      onPress={() => layout.setEditing(true)}
+    />
+  );
+  const editActions = (
+    <>
+      <Button
+        label="Add"
+        kind="tonal"
+        size="sm"
+        icon="plus"
+        onPress={() => router.push("/add-widget")}
+      />
+      <Button label="Done" size="sm" onPress={() => layout.setEditing(false)} />
+    </>
+  );
   const day = useDayTasks(selected, isToday);
 
   const onRefresh = useCallback(async () => {
@@ -108,107 +151,192 @@ export default function TodayScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.surface }}>
-    <Stack.Screen
-      options={
-        editing
-          ? {
-              headerLeft: () => (
-                <HeaderText label="Add widget" onPress={() => router.push("/add-widget")} />
-              ),
-              headerRight: () => <HeaderText label="Done" bold onPress={() => layout.setEditing(false)} />,
-            }
-          : Platform.OS === "ios"
-            ? {
-                headerLeft: () => <HeaderText label="Edit" onPress={() => layout.setEditing(true)} />,
-                headerRight: () => <HeaderAddButton />,
-              }
-            : {
-                headerLeft: undefined,
-                headerRight: () => <HeaderText label="Edit" onPress={() => layout.setEditing(true)} />,
-              }
-      }
-    />
-    <ScrollView
-      contentInsetAdjustmentBehavior="automatic"
-      keyboardDismissMode="interactive"
-      style={{ backgroundColor: colors.surface }}
-      contentContainerStyle={{ paddingBottom: 120, gap: 14 }}
-      refreshControl={
-        <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.accentText} />
-      }
-    >
-      <View
-        style={{
-          paddingHorizontal: PAD,
-          flexDirection: "row",
-          alignItems: "center",
-          justifyContent: "space-between",
-          minHeight: 28,
-        }}
+      <Stack.Screen
+        options={
+          android
+            ? {}
+            : editing
+              ? {
+                  headerLeft: () => (
+                    <HeaderText
+                      label="Add widget"
+                      onPress={() => router.push("/add-widget")}
+                    />
+                  ),
+                  headerRight: () => (
+                    <HeaderText
+                      label="Done"
+                      bold
+                      onPress={() => layout.setEditing(false)}
+                    />
+                  ),
+                }
+              : Platform.OS === "ios"
+                ? {
+                    headerLeft: () => (
+                      <HeaderText
+                        label="Edit"
+                        onPress={() => layout.setEditing(true)}
+                      />
+                    ),
+                    headerRight: () => <HeaderAddButton />,
+                  }
+                : {
+                    headerLeft: undefined,
+                    headerRight: () => (
+                      <HeaderText
+                        label="Edit"
+                        onPress={() => layout.setEditing(true)}
+                      />
+                    ),
+                  }
+        }
+      />
+      <ScrollView
+        contentInsetAdjustmentBehavior="automatic"
+        onScroll={android ? header.onScroll : undefined}
+        scrollEventThrottle={16}
+        keyboardDismissMode="interactive"
+        style={{ backgroundColor: colors.surface }}
+        contentContainerStyle={{ paddingBottom: 120, gap: 14 }}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            tintColor={colors.accentText}
+            colors={[colors.accentText]}
+            progressBackgroundColor={colors.raised}
+          />
+        }
       >
-        <AppText tone="muted" bold>
-          {monthYear(selected)}
-        </AppText>
-        {!isToday ? (
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => setSelected(today)}
-            hitSlop={8}
-            style={{ backgroundColor: colors.accentSubtle, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 5 }}
-          >
-            <AppText size={13} tone="accent" bold>
-              Back to today
-            </AppText>
-          </Pressable>
+        {android ? (
+          editing ? (
+            <BigTitle title="Edit widgets" right={editActions} />
+          ) : (
+            <BigTitle title="Today" date={todayLabel} right={editButton} />
+          )
         ) : null}
-      </View>
-
-      <DayCarousel selected={selected} onSelect={setSelected} />
-
-      {editing ? (
-        <AppText size={12} tone="muted" style={{ paddingHorizontal: PAD }}>
-          Hold and drag to reorder. The week strip stays on top.
-        </AppText>
-      ) : null}
-
-      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: GAP, paddingHorizontal: PAD }}>
-        {slots.map((slot, i) => (
-          <EditableWidget
-            key={slot.id}
-            slot={slot}
-            index={i}
-            count={slots.length}
-            width={slot.size === "small" ? small : "100%"}
-            editing={editing}
-            rects={rects}
-            onMove={layout.move}
-            onRemove={() => layout.remove(slot.id)}
-            onSize={(size) => layout.setSize(slot.id, size)}
+        {android && isToday ? null : (
+          <View
+            style={{
+              paddingHorizontal: PAD,
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: "space-between",
+              minHeight: 28,
+            }}
           >
-            {render(slot.id)}
-          </EditableWidget>
-        ))}
-      </View>
-
-      <View style={{ paddingHorizontal: PAD, gap: 10 }}>
-        {editing ? (
-          <>
-            <Button label="Add widget" kind="secondary" onPress={() => router.push("/add-widget")} />
-            <Button label="Reset to default" kind="danger" onPress={layout.reset} />
-          </>
-        ) : (
-          <Button label="Edit widgets" kind="secondary" onPress={() => layout.setEditing(true)} />
+            <AppText tone="muted" bold>
+              {monthYear(selected)}
+            </AppText>
+            {!isToday ? (
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => setSelected(today)}
+                hitSlop={10}
+                style={{
+                  backgroundColor: colors.soft,
+                  borderRadius: 16,
+                  paddingHorizontal: 14,
+                  height: 32,
+                  justifyContent: "center",
+                }}
+              >
+                <AppText size={13} tone="accent" bold>
+                  Back to today
+                </AppText>
+              </Pressable>
+            ) : null}
+          </View>
         )}
-      </View>
-    </ScrollView>
-    {editing ? null : <Fab />}
+
+        <DayCarousel selected={selected} onSelect={setSelected} />
+
+        {editing && !android ? (
+          <AppText size={12} tone="muted" style={{ paddingHorizontal: PAD }}>
+            Hold and drag to reorder. The week strip stays on top.
+          </AppText>
+        ) : null}
+
+        <View
+          style={{
+            flexDirection: "row",
+            flexWrap: "wrap",
+            gap: GAP,
+            paddingHorizontal: PAD,
+          }}
+        >
+          {slots.map((slot, i) => (
+            <EditableWidget
+              key={slot.id}
+              slot={slot}
+              index={i}
+              count={slots.length}
+              width={slot.size === "small" ? small : "100%"}
+              editing={editing}
+              rects={rects}
+              onMove={layout.move}
+              onRemove={() => layout.remove(slot.id)}
+              onSize={(size) => layout.setSize(slot.id, size)}
+            >
+              {render(slot.id)}
+            </EditableWidget>
+          ))}
+        </View>
+
+        <View style={{ paddingHorizontal: PAD, gap: 10 }}>
+          {editing ? (
+            <>
+              {android ? null : (
+                <Button
+                  label="Add widget"
+                  kind="secondary"
+                  onPress={() => router.push("/add-widget")}
+                />
+              )}
+              <Button
+                label="Reset to default"
+                kind="text"
+                onPress={layout.reset}
+              />
+            </>
+          ) : android ? null : (
+            <Button
+              label="Edit widgets"
+              kind="secondary"
+              onPress={() => layout.setEditing(true)}
+            />
+          )}
+        </View>
+      </ScrollView>
+      {android ? (
+        <HeaderOverlay
+          title={editing ? "Edit widgets" : "Today"}
+          collapsed={header.collapsed}
+          right={editing ? editActions : editButton}
+        />
+      ) : null}
+      {editing ? null : <Fab extended={header.extended} />}
     </View>
   );
 }
 
-function HeaderText({ label, onPress, bold }: { label: string; onPress: () => void; bold?: boolean }) {
+function HeaderText({
+  label,
+  onPress,
+  bold,
+}: {
+  label: string;
+  onPress: () => void;
+  bold?: boolean;
+}) {
   return (
-    <Pressable accessibilityRole="button" hitSlop={10} onPress={onPress} style={{ paddingHorizontal: 6 }}>
+    <Pressable
+      accessibilityRole="button"
+      hitSlop={10}
+      onPress={onPress}
+      style={{ paddingHorizontal: 6 }}
+    >
       <AppText tone="accent" bold={bold} size={17}>
         {label}
       </AppText>

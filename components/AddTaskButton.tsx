@@ -1,4 +1,6 @@
-import { Platform, Pressable, View } from "react-native";
+import { Platform, Pressable, Text, View } from "react-native";
+import Feather from "@expo/vector-icons/Feather";
+import Animated, { LinearTransition } from "react-native-reanimated";
 import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppText } from "@/components/ui";
@@ -27,37 +29,46 @@ export function HeaderAddButton({ projectId }: { projectId?: string } = {}) {
 
 const TAB_BAR = 80;
 
-/** Android: Material FAB above the nav bar. Renders nothing on iOS. */
-export function Fab({ projectId }: { projectId?: string } = {}) {
-  const { colors } = useTheme();
+/**
+ * Android extended FAB (design B): 56 tall, radius 28, "New task"; collapses to
+ * a 56 icon when `extended` is false. Sits 16 above the nav bar and gesture inset.
+ * Renders nothing on iOS.
+ */
+export function Fab({ projectId, extended = true }: { projectId?: string; extended?: boolean } = {}) {
+  const { colors, shape } = useTheme();
   const insets = useSafeAreaInsets();
   if (Platform.OS !== "android") return null;
-  // Native tabs draw the Material bottom bar (80dp) over the screen,
-  // so sit above it and the system nav bar, not at bottom: 16.
   return (
     <View
       pointerEvents="box-none"
       style={{ position: "absolute", right: 16, bottom: insets.bottom + TAB_BAR + 16, zIndex: 10 }}
     >
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="New task"
-        onPress={() => open(projectId)}
-        android_ripple={{ color: colors.onAccent, borderless: false }}
-        style={{
-          width: 56,
-          height: 56,
-          borderRadius: 16,
-          backgroundColor: colors.accent,
-          alignItems: "center",
-          justifyContent: "center",
-          elevation: 6,
-        }}
+      <Animated.View
+        layout={LinearTransition.duration(160)}
+        style={{ borderRadius: 28, elevation: 6, backgroundColor: colors.accent, overflow: "hidden" }}
       >
-        <AppText size={28} style={{ color: colors.onAccent, lineHeight: 32 }}>
-          +
-        </AppText>
-      </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="New task"
+          onPress={() => open(projectId)}
+          android_ripple={{ color: colors.onAccent + "33", borderless: false }}
+          style={{
+            height: 56,
+            minWidth: 56,
+            paddingLeft: extended ? 16 : 0,
+            paddingRight: extended ? 20 : 0,
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "center",
+            gap: 8,
+          }}
+        >
+          <Feather name="plus" size={22} color={colors.onAccent} />
+          {extended ? (
+            <Text style={{ color: colors.onAccent, fontSize: 15, fontFamily: shape.bodyBoldFont }}>New task</Text>
+          ) : null}
+        </Pressable>
+      </Animated.View>
     </View>
   );
 }

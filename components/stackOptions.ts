@@ -25,8 +25,11 @@ export function tabStackOptions(theme: Theme): NativeStackNavigationOptions {
       headerBlurEffect: theme.scheme === "dark" ? "systemChromeMaterialDark" : "systemChromeMaterialLight",
     };
   }
+  // Android (design B): tab roots draw their own big title (components/BigHeader);
+  // pushed screens turn the native header back on.
   return {
     ...common,
+    headerShown: false,
     headerStyle: { backgroundColor: colors.surface },
     headerTitleStyle: { color: colors.text, fontFamily: shape.headFont, fontSize: 24 },
   };

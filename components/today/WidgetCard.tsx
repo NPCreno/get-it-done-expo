@@ -1,9 +1,12 @@
-import type { ReactNode } from "react";
+import { createContext, useContext, type ReactNode } from "react";
 import { Pressable, View, type StyleProp, type ViewStyle } from "react-native";
 import { AppText } from "@/components/ui";
 import { useTheme } from "@/theme/ThemeProvider";
 
-/** Solid widget card (no glass). Title 12/600 muted, optional link on the right. */
+/** Edit mode: EditableWidget hands its footer (grip, size, remove) to the card. */
+export const EditFooter = createContext<ReactNode>(null);
+
+/** Design B widget card: 1 dp border, radius 16, padding 16, title Lato 700 15. */
 export function WidgetCard({
   title,
   link,
@@ -18,34 +21,37 @@ export function WidgetCard({
   style?: StyleProp<ViewStyle>;
 }) {
   const { colors, shape } = useTheme();
+  const footer = useContext(EditFooter);
   return (
     <View
       style={[
         {
           backgroundColor: colors.raised,
           borderRadius: Math.max(shape.cardRadius, 16),
-          borderWidth: 1,
-          borderColor: colors.border,
-          padding: 14,
-          gap: 10,
+          borderWidth: footer ? 2 : 1,
+          borderStyle: footer ? "dashed" : "solid",
+          borderColor: footer ? colors.accent : colors.border,
+          padding: footer ? 15 : 16,
+          gap: 12,
           flexGrow: 1,
         },
         style,
       ]}
     >
       <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-        <AppText size={12} tone="muted" bold accessibilityRole="header">
+        <AppText size={15} bold accessibilityRole="header">
           {title}
         </AppText>
         {link && onLink ? (
-          <Pressable accessibilityRole="link" hitSlop={10} onPress={onLink}>
-            <AppText size={12} tone="accent" bold>
+          <Pressable accessibilityRole="link" hitSlop={14} onPress={onLink}>
+            <AppText size={13} tone="accent" bold>
               {link} ›
             </AppText>
           </Pressable>
         ) : null}
       </View>
-      {children}
+      {footer ? <View pointerEvents="none" style={{ gap: 12 }}>{children}</View> : children}
+      {footer}
     </View>
   );
 }
