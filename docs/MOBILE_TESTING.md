@@ -79,14 +79,18 @@ Notes: the runtime version is the SDK version (`runtimeVersion.policy: "sdkVersi
 - [ ] Progress bar, Up next list, Done toggle.
 - [ ] + on a board pre-selects that project.
 
-## Focus timer (matches the web's Pomodoro dialog)
+## Focus timer (design C, four styles)
 
 - [ ] Focus widget: "Start 25 min" starts the timer and opens the timer sheet.
-- [ ] Sheet: Focus / Short / Long pills, close X, 60-minute dial whose wedge shrinks every second, time with "of N min".
-- [ ] Play starts, the big button turns to Pause, Reset appears; Pause shows "Paused. Pick it up when you're ready."; Resume continues.
+- [ ] Sheet: style name and four dots, Focus 25 / Short 5 / Long 15 pills. Swipe the timer or tap a dot: Dial, Fill, Big digits, 3D tomato, all showing the same running time.
+- [ ] Previewing another style shows "Use this style"; tapping it keeps the style after an app restart. Profile > Preferences > Timer style changes it too.
+- [ ] Tomato: before starting, drag it left or right to set 1-60 minutes; the pill, time and band follow. Red focus, green short, golden long.
+- [ ] Reduce Motion: no count-up, slide or bounce; Fill steps every 10 s, the tomato band once a minute.
+- [ ] TalkBack / VoiceOver: the minutes left are read once a minute, not every second.
+- [ ] Play starts, the big button turns to Pause, Reset is enabled; Pause shows "Paused" on every style; Resume continues.
 - [ ] Switching mode while running asks "Switch to Short break?" and resets the timer.
-- [ ] Short and Long breaks use the teal colours; a break is not saved as a focus session.
-- [ ] Before starting a focus round, "Focus on" picks a late or today task; while running it shows "On: task" with Unlink.
+- [ ] A break is not saved as a focus session.
+- [ ] Before starting a focus round, "Task: none" picks a late or today task; while running it shows "Task: title" with Unlink.
 - [ ] Close the sheet: the Today widget keeps counting down; tapping it reopens the sheet.
 - [ ] Lock the phone: "Focus done. Take 5." (or "Break over") arrives at the end.
 - [ ] Kill the app mid-session, reopen: the time left is right.

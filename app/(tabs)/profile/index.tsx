@@ -15,9 +15,11 @@ import {
   HeaderOverlay,
   useHeaderScroll,
 } from "@/components/BigHeader";
+import { PickRow } from "@/components/task/bits";
 import { errorMessage } from "@/lib/api/errors";
 import { getProfile, saveAppearance } from "@/lib/api/user";
 import { useSession } from "@/lib/auth/session";
+import { TIMER_STYLE_LABEL, TIMER_STYLES, useTimerStyle } from "@/lib/timerStyle";
 import { useTheme } from "@/theme/ThemeProvider";
 import {
   APP_THEME_LABEL,
@@ -48,6 +50,9 @@ export default function ProfileScreen() {
   const android = Platform.OS === "android";
   const header = useHeaderScroll();
   const [themeOpen, setThemeOpen] = useState(false);
+  const [timerOpen, setTimerOpen] = useState(false);
+  const timerStyle = useTimerStyle((s) => s.style);
+  const chooseTimerStyle = useTimerStyle((s) => s.choose);
   const version = Constants.expoConfig?.version ?? "1.0.0";
 
   const profile = useQuery({
@@ -144,6 +149,9 @@ export default function ProfileScreen() {
             </View>
           </View>
 
+          <AppText size={13} tone="muted" bold accessibilityRole="header" style={{ marginBottom: -8 }}>
+            Preferences
+          </AppText>
           <ListGroup>
             <ListItem
               first
@@ -223,6 +231,33 @@ export default function ProfileScreen() {
                 />
                 <AppText tone="muted" size={12}>
                   Theme changes save to your account and show on the web too.
+                </AppText>
+              </View>
+            ) : null}
+            <ListItem
+              icon="clock"
+              title="Timer style"
+              subtitle={TIMER_STYLE_LABEL[timerStyle]}
+              onPress={() => setTimerOpen((v) => !v)}
+              trailing={
+                <AppText tone="muted" size={13}>
+                  {timerOpen ? "Hide" : "Change"}
+                </AppText>
+              }
+            />
+            {timerOpen ? (
+              <View accessibilityRole="radiogroup" accessibilityLabel="Timer style" style={{ paddingHorizontal: 16, paddingBottom: 8 }}>
+                {TIMER_STYLES.map((t) => (
+                  <PickRow
+                    key={t}
+                    lead={null}
+                    label={TIMER_STYLE_LABEL[t]}
+                    checked={timerStyle === t}
+                    onPress={() => chooseTimerStyle(t)}
+                  />
+                ))}
+                <AppText tone="muted" size={12} style={{ paddingVertical: 8 }}>
+                  Saved on this device only.
                 </AppText>
               </View>
             ) : null}

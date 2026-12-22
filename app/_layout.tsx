@@ -6,6 +6,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useFonts } from "expo-font";
 import { Stack } from "expo-router";
 import { startFocusWiring, useFocus } from "@/lib/focus";
+import { useTimerStyle } from "@/lib/timerStyle";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useState } from "react";
@@ -122,6 +123,7 @@ export default function RootLayout() {
 
   useEffect(() => {
     hydrate();
+    void useTimerStyle.getState().load();
   }, [hydrate]);
 
   // Signing out (or a dead refresh token) drops every cached query.
