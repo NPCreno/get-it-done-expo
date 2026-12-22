@@ -1,15 +1,15 @@
-import { Redirect, Stack } from "expo-router";
-import { useAuthStore } from "@/context/authStore";
+import { Stack } from "expo-router";
+import { useTheme } from "@/theme/ThemeProvider";
 
 export default function AuthLayout() {
-  const { user } = useAuthStore();
-  if (user) {
-    return <Redirect href="/(authenticated)/dashboard/index" />;
-  }
-
-  // Auth stack: sign-in and sign-up
+  const theme = useTheme();
   return (
-    <Stack screenOptions={{ headerShown: false }}>
+    <Stack
+      screenOptions={{
+        headerShown: false,
+        contentStyle: { backgroundColor: theme.colors.surface },
+      }}
+    >
       <Stack.Screen name="login" />
       <Stack.Screen name="signUp" />
     </Stack>
