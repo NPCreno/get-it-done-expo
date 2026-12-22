@@ -195,6 +195,7 @@ export function TrendWidget() {
   const [range, setRange] = useState<Range>("week");
   const now = new Date();
   const weekStart = startOfWeek(now);
+  const weekKey = dayKey(weekStart);
   // Week mode asks for two weeks so it can compare with last week.
   const start =
     range === "week" ? addDays(weekStart, -7) : new Date(now.getFullYear(), now.getMonth(), 1);
@@ -222,7 +223,7 @@ export function TrendWidget() {
       prev: null as number | null,
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [q.data, range, dayKey(weekStart)]);
+  }, [q.data, range, weekKey]);
 
   const max = Math.max(1, ...bars.map((b) => b.v));
   const todayKey = dayKey(now);

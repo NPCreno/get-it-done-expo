@@ -9,6 +9,7 @@ import {
   Text,
   TextInput,
   View,
+  type TextInputInstance,
   type TextInputProps,
   type TextProps,
   type ViewProps,
@@ -447,7 +448,7 @@ export function ListGroup({ children }: { children: ReactNode }) {
 }
 
 export const Field = forwardRef<
-  TextInput,
+  TextInputInstance,
   TextInputProps & { label: string; error?: string | null }
 >(function Field({ label, error, style, ...rest }, ref) {
   const { colors, shape } = useTheme();

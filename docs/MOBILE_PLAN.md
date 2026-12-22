@@ -60,3 +60,10 @@ Built from the designer's B detailed spec. Android gets Material patterns; iOS k
 - B4 Sheets: close X, 56 dp Task field, chips with check, full-width 52 dp primary.
 - B5 Profile: avatar, Material list items (Theme, What's new, Account), outlined red Sign out.
 - Left out: Reminders switch (reminders are off for now), Help row (no help page yet), Glance home-screen widget (later in the spec).
+
+## SDK 58 upgrade (Dec 22)
+
+- expo 58.1.x, React 19.3, React Native 0.88, expo-router 58 (vendors React Navigation; the @react-navigation packages were removed), Reanimated 4.7 / worklets 0.13, gesture-handler 3.3.
+- Native tabs: `expo-router/native-tabs` with `NativeTabs.Trigger.Label / Icon / VectorIcon`.
+- TextInput refs use `TextInputInstance`. Shared values are written with `.set()` (React Compiler lint).
+- EAS Update: expo-updates, `runtimeVersion.policy = sdkVersion`, build profiles have channels, `npm run update:preview`.

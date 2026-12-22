@@ -82,14 +82,16 @@ export function EditableWidget({
     // iOS keeps the wiggle; Android (design B) marks edit mode with a dashed outline.
     if (editing && !dragging && !reduce && Platform.OS === "ios") {
       const start = index % 2 === 0 ? 1 : -1;
-      tilt.value = withRepeat(
+      tilt.set(
+        withRepeat(
         withSequence(withTiming(1.1 * start, { duration: 120 }), withTiming(-1.1 * start, { duration: 120 })),
         -1,
         true,
+      ),
       );
     } else {
       cancelAnimation(tilt);
-      tilt.value = withTiming(0, { duration: 100 });
+      tilt.set(withTiming(0, { duration: 100 }));
     }
   }, [editing, dragging, reduce, index, tilt]);
 
@@ -105,7 +107,7 @@ export function EditableWidget({
     .enabled(editing)
     .activateAfterLongPress(180)
     .onStart(() => {
-      lifted.value = withTiming(1, { duration: 120 });
+      lifted.set(withTiming(1, { duration: 120 }));
       runOnJS(start)();
     })
     .onUpdate((e) => {
@@ -130,7 +132,7 @@ export function EditableWidget({
         }
       }
       if (to >= 0 && to !== target.value) {
-        target.value = to;
+        target.set(to);
         runOnJS(retarget)(to);
       }
     })
@@ -138,7 +140,7 @@ export function EditableWidget({
       runOnJS(finish)(success);
     })
     .onFinalize((_e, success) => {
-      lifted.value = withTiming(0, { duration: 120 });
+      lifted.set(withTiming(0, { duration: 120 }));
       if (!success) runOnJS(finish)(false);
     });
 

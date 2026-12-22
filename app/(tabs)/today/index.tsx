@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import {
   Platform,
   Pressable,
@@ -69,6 +69,8 @@ export default function TodayScreen() {
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const snap = useRef<{ order: WidgetSlot[]; rects: Map<string, LayoutRectangle> } | null>(null);
   const previewRef = useRef<WidgetSlot[] | null>(null);
+  const [frozenEls, setFrozenEls] = useState<Map<WidgetId, ReactNode> | null>(null);
+  const lastEls = useRef(new Map<WidgetId, ReactNode>());
   const slots = preview
     ? preview
     : focusLive && !editing
@@ -91,13 +93,16 @@ export default function TodayScreen() {
       const r = new Map(rects.current);
       snap.current = { order, rects: r };
       const from = order.findIndex((x) => x.id === id);
-      frozen.value = order.map((x) => {
+      frozen.set(
+        order.map((x) => {
         const c = r.get(x.id);
         return c ? [c.x, c.y, c.width, c.height] : [0, 0, 0, 0];
-      });
-      fromIndex.value = from;
-      target.value = from;
+        }),
+      );
+      fromIndex.set(from);
+      target.set(from);
       setDraggingId(id);
+      setFrozenEls(new Map(lastEls.current));
       previewRef.current = order;
       setPreview(order);
     },
@@ -135,6 +140,7 @@ export default function TodayScreen() {
         }
       }
       setDraggingId(null);
+      setFrozenEls(null);
       setPreview(null);
     },
     [],
@@ -195,14 +201,6 @@ export default function TodayScreen() {
 
   // While a drag is on, reuse each widget's last element: React skips re-rendering an
   // identical element, so a reorder only moves cells instead of redrawing every widget.
-  const cache = useRef(new Map<WidgetId, ReturnType<typeof render>>());
-  const content = (id: WidgetId) => {
-    const hit = cache.current.get(id);
-    if (draggingId && hit) return hit;
-    const el = render(id);
-    cache.current.set(id, el);
-    return el;
-  };
 
   const render = (id: WidgetId) => {
     switch (id) {
@@ -228,6 +226,14 @@ export default function TodayScreen() {
         return <CalendarWidget onPickDay={(d) => setSelected(startOfDay(d))} />;
     }
   };
+
+  // While a drag is on, reuse each widget's element from when it began: React skips an
+  // identical element, so a reorder only moves cells instead of redrawing every widget.
+  const els = frozenEls ?? new Map<WidgetId, ReactNode>(slots.map((x) => [x.id, render(x.id)]));
+  useEffect(() => {
+    if (!frozenEls) lastEls.current = els;
+  });
+  const content = (id: WidgetId) => els.get(id) ?? render(id);
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.surface }}>

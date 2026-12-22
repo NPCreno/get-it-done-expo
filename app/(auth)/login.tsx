@@ -1,6 +1,6 @@
 import { Link } from "expo-router";
 import { useRef, useState } from "react";
-import { TextInput, View } from "react-native";
+import { View, type TextInputInstance } from "react-native";
 import { AuthShell, WakeHint } from "@/components/AuthShell";
 import { AppText, Button, Field } from "@/components/ui";
 import { useSlowFlag } from "@/hooks/useSlowFlag";
@@ -13,7 +13,7 @@ export default function LoginScreen() {
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const passwordRef = useRef<TextInput>(null);
+  const passwordRef = useRef<TextInputInstance>(null);
   const slow = useSlowFlag(busy);
 
   const canSubmit = identifier.trim().length > 0 && password.length > 0;

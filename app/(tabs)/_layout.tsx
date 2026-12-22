@@ -1,5 +1,5 @@
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
-import { Icon, Label, NativeTabs, VectorIcon } from "expo-router/unstable-native-tabs";
+import { NativeTabs } from "expo-router/native-tabs";
 import { Platform } from "react-native";
 import { useTheme } from "@/theme/ThemeProvider";
 
@@ -26,31 +26,31 @@ export default function TabsLayout() {
       minimizeBehavior="onScrollDown"
     >
       <NativeTabs.Trigger name="today">
-        <Label>Today</Label>
-        <Icon
+        <NativeTabs.Trigger.Label>Today</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon
           sf={{ default: "sun.max", selected: "sun.max.fill" }}
-          androidSrc={<VectorIcon family={MaterialIcons} name="calendar-today" />}
+          src={<NativeTabs.Trigger.VectorIcon family={MaterialIcons} name="calendar-today" />}
         />
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="tasks">
-        <Label>Tasks</Label>
-        <Icon
+        <NativeTabs.Trigger.Label>Tasks</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon
           sf={{ default: "checklist", selected: "checklist" }}
-          androidSrc={<VectorIcon family={MaterialIcons} name="check" />}
+          src={<NativeTabs.Trigger.VectorIcon family={MaterialIcons} name="check" />}
         />
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="projects">
-        <Label>Projects</Label>
-        <Icon
+        <NativeTabs.Trigger.Label>Projects</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon
           sf={{ default: "square.grid.2x2", selected: "square.grid.2x2.fill" }}
-          androidSrc={<VectorIcon family={MaterialIcons} name="folder-open" />}
+          src={<NativeTabs.Trigger.VectorIcon family={MaterialIcons} name="folder-open" />}
         />
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="profile">
-        <Label>Profile</Label>
-        <Icon
+        <NativeTabs.Trigger.Label>Profile</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon
           sf={{ default: "person.crop.circle", selected: "person.crop.circle.fill" }}
-          androidSrc={<VectorIcon family={MaterialIcons} name="person-outline" />}
+          src={<NativeTabs.Trigger.VectorIcon family={MaterialIcons} name="person-outline" />}
         />
       </NativeTabs.Trigger>
     </NativeTabs>

@@ -6,7 +6,6 @@
     "orientation": "portrait",
     "scheme": "getitdoneexpo",
     "userInterfaceStyle": "automatic",
-    "newArchEnabled": true,
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.npcreno.getitdone",
@@ -56,6 +55,9 @@
       "typedRoutes": true,
       "reactCompiler": true
     },
-    "icon": "./assets/images/icon.png"
+    "icon": "./assets/images/icon.png",
+    "runtimeVersion": {
+      "policy": "sdkVersion"
+    }
   }
 }

@@ -7,16 +7,27 @@
     "development": {
       "developmentClient": true,
       "distribution": "internal",
-      "env": { "EXPO_PUBLIC_API_URL": "https://get-it-done-be.onrender.com/api" }
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://get-it-done-be.onrender.com/api"
+      },
+      "channel": "development"
     },
     "preview": {
       "distribution": "internal",
-      "android": { "buildType": "apk" },
-      "env": { "EXPO_PUBLIC_API_URL": "https://get-it-done-be.onrender.com/api" }
+      "android": {
+        "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://get-it-done-be.onrender.com/api"
+      },
+      "channel": "preview"
     },
     "production": {
       "autoIncrement": true,
-      "env": { "EXPO_PUBLIC_API_URL": "https://get-it-done-be.onrender.com/api" }
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://get-it-done-be.onrender.com/api"
+      },
+      "channel": "production"
     }
   },
   "submit": {

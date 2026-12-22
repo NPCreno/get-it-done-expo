@@ -76,12 +76,12 @@ export function DoneCheck({
   useEffect(() => {
     if (playing.current) return;
     const v = done ? 1 : 0;
-    sweep.value = v;
-    fill.value = v;
-    tick.value = v;
-    ripple.value = 0;
-    dim.value = 0;
-    onOpacity.value = 1;
+    sweep.set(v);
+    fill.set(v);
+    tick.set(v);
+    ripple.set(0);
+    dim.set(0);
+    onOpacity.set(1);
   }, [done, sweep, fill, tick, ripple, dim, onOpacity]);
 
   useEffect(() => () => {
@@ -95,44 +95,44 @@ export function DoneCheck({
     if (reduce) {
       // Crossfade to the end state.
       const v = next === "checking" ? 1 : 0;
-      onOpacity.value = next === "checking" ? 0 : 1;
-      sweep.value = 1;
-      fill.value = 1;
-      tick.value = 1;
-      onOpacity.value = withTiming(v, { duration: 100, easing: Easing.linear });
+      onOpacity.set(next === "checking" ? 0 : 1);
+      sweep.set(1);
+      fill.set(1);
+      tick.set(1);
+      onOpacity.set(withTiming(v, { duration: 100, easing: Easing.linear }));
       timer.current = setTimeout(() => {
-        sweep.value = v;
-        fill.value = v;
-        tick.value = v;
-        onOpacity.value = 1;
+        sweep.set(v);
+        fill.set(v);
+        tick.set(v);
+        onOpacity.set(1);
         busy.current = false;
         playing.current = null;
       }, total);
       return;
     }
     if (next === "checking") {
-      dim.value = 1;
-      sweep.value = 0;
-      fill.value = 0;
-      tick.value = 0;
-      ripple.value = 0;
-      sweep.value = withTiming(1, { duration: 150, easing: Easing.inOut(Easing.ease) });
-      fill.value = withDelay(150, withTiming(1, { duration: 70, easing: Easing.bezier(0.2, 0.8, 0.2, 1) }));
-      tick.value = withDelay(200, withTiming(1, { duration: 140, easing: Easing.out(Easing.ease) }));
-      ripple.value = withDelay(210, withTiming(1, { duration: 150, easing: Easing.out(Easing.ease) }));
+      dim.set(1);
+      sweep.set(0);
+      fill.set(0);
+      tick.set(0);
+      ripple.set(0);
+      sweep.set(withTiming(1, { duration: 150, easing: Easing.inOut(Easing.ease) }));
+      fill.set(withDelay(150, withTiming(1, { duration: 70, easing: Easing.bezier(0.2, 0.8, 0.2, 1) })));
+      tick.set(withDelay(200, withTiming(1, { duration: 140, easing: Easing.out(Easing.ease) })));
+      ripple.set(withDelay(210, withTiming(1, { duration: 150, easing: Easing.out(Easing.ease) })));
       setTimeout(() => void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success), 200);
     } else {
-      sweep.value = withTiming(0, { duration: 150, easing: Easing.in(Easing.ease) });
-      onOpacity.value = withTiming(0, { duration: 100, easing: Easing.out(Easing.ease) });
+      sweep.set(withTiming(0, { duration: 150, easing: Easing.in(Easing.ease) }));
+      onOpacity.set(withTiming(0, { duration: 100, easing: Easing.out(Easing.ease) }));
     }
     timer.current = setTimeout(() => {
       const v = next === "checking" ? 1 : 0;
-      sweep.value = v;
-      fill.value = v;
-      tick.value = v;
-      ripple.value = 0;
-      dim.value = 0;
-      onOpacity.value = 1;
+      sweep.set(v);
+      fill.set(v);
+      tick.set(v);
+      ripple.set(0);
+      dim.set(0);
+      onOpacity.set(1);
       busy.current = false;
       playing.current = null;
     }, total);
@@ -158,10 +158,10 @@ export function DoneCheck({
       accessibilityLabel={`Mark ${title} done`}
       disabled={disabled}
       onPressIn={() => {
-        if (!reduce) press.value = withTiming(0.9, { duration: 80 });
+        if (!reduce) press.set(withTiming(0.9, { duration: 80 }));
       }}
       onPressOut={() => {
-        press.value = withTiming(1, { duration: 80 });
+        press.set(withTiming(1, { duration: 80 }));
       }}
       onPress={() => {
         if (busy.current) return; // a tap while it plays is ignored (no double toggle)
@@ -182,7 +182,7 @@ export function DoneCheck({
             cy={C}
             r={R}
             fill="none"
-            stroke={done && !playing.current ? fillColor : colors.textMuted}
+            stroke={done ? fillColor : colors.textMuted}
             strokeWidth={RING}
           />
           <AG animatedProps={onProps}>
