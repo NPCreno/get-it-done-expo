@@ -64,6 +64,9 @@
       "eas": {
         "projectId": "ac294232-c7cc-4f41-a44f-482144d55864"
       }
+    },
+    "updates": {
+      "url": "https://u.expo.dev/ac294232-c7cc-4f41-a44f-482144d55864"
     }
   }
 }

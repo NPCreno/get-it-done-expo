@@ -15,19 +15,14 @@ Expo Go covers everything except the Android notification action buttons, which 
 
 ## Share it without your PC (EAS Update + Expo Go)
 
-One-time setup (needs your free Expo account; create one at expo.dev if you don't have it):
+Set up already (Expo project `@npcreno/get-it-done-expo`, channel `preview`). On a new PC, sign in once with `npx eas-cli@latest login`.
 
-1. `npx eas-cli@latest login`
-2. `npx eas-cli@latest init` (links this folder to a new Expo project and writes its id into app.json)
-3. `npx eas-cli@latest update:configure` (adds the update URL to app.json). Commit both app.json changes.
+1. `pnpm update:preview` publishes the current code to the `preview` channel (iOS and Android; it talks to the live backend). It builds with `--no-bytecode`, because Expo Go can't run the precompiled bundles Expo makes by default.
+2. On the phone, open this link in Expo Go. It always loads the newest update:
+   `exp://u.expo.dev/ac294232-c7cc-4f41-a44f-482144d55864?runtime-version=exposdk%3A58.0.0&channel-name=preview`
+3. Or: expo.dev > the project > Updates > the newest update > **Preview** shows a QR code. iPhone: scan it with the camera. Android: scan it in Expo Go.
 
-Each time you want to share the latest version:
-
-4. `pnpm update:preview` (publishes the current code to the `preview` channel, message from the last commit)
-5. Open the link it prints, or expo.dev > your project > Updates > the newest update > **Preview**. It shows a QR code.
-6. On an iPhone: install Expo Go, scan the QR with the camera. On Android: scan it in Expo Go.
-
-Notes: the runtime version is the SDK version (`runtimeVersion.policy: "sdkVersion"`), which Expo Go needs. A JS-only change only needs step 4 again. If someone's Expo Go asks them to sign in to open it, that's Expo's rule for this project; a TestFlight build is the way past it later.
+Notes: the runtime version is the SDK version (`runtimeVersion.policy: "sdkVersion"`), which Expo Go needs. Each change only needs step 1 again; close and reopen the app to get it. After an Expo SDK upgrade the link's `58.0.0` changes too. If someone's Expo Go asks them to sign in to open it, that's Expo's rule for this project; a TestFlight build is the way past it later.
 
 ## Sign in
 

@@ -10,7 +10,7 @@
     "web": "expo start --web",
     "lint": "expo lint",
     "typecheck": "tsc --noEmit",
-    "update:preview": "npx eas-cli@latest update --channel preview --auto"
+    "update:preview": "expo export --platform ios --platform android --no-bytecode --clear --output-dir dist && npx eas-cli@latest update --channel preview --environment preview --input-dir dist --skip-bundler --auto"
   },
   "dependencies": {
     "@expo-google-fonts/instrument-serif": "^0.4.1",
