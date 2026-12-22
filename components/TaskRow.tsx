@@ -4,7 +4,9 @@ import ReanimatedSwipeable, {
   type SwipeableMethods,
 } from "react-native-gesture-handler/ReanimatedSwipeable";
 import * as Haptics from "expo-haptics";
+import Feather from "@expo/vector-icons/Feather";
 import { AppText } from "@/components/ui";
+import type { RepeatRowInfo } from "@/lib/repeating";
 import { dueLabel, isLateDue } from "@/lib/dates";
 import type { Task } from "@/lib/api/tasks";
 import { useTheme } from "@/theme/ThemeProvider";
@@ -38,16 +40,20 @@ export function TaskRow({
   task,
   onToggle,
   onDelete,
+  repeat,
 }: {
-  task: Task;
+  task: Pick<Task, "task_id" | "title" | "status" | "due_date" | "priority"> & { project_title?: string | null };
   onToggle: (done: boolean) => void;
   onDelete: () => void;
+  /** A repeating row (web design B): badge, "Today" / "Next Thu 17", missed count; check only when due today. */
+  repeat?: RepeatRowInfo;
 }) {
   const { colors } = useTheme();
   const swipe = useRef<SwipeableMethods>(null);
   const done = task.status === "Complete";
-  const late = !done && isLateDue(task.due_date);
+  const late = !done && !repeat && isLateDue(task.due_date);
   const when = dueLabel(task.due_date);
+  const canCheck = !repeat || repeat.dueToday;
 
   const action = (label: string, bg: string, onPress: () => void) => (
     <Pressable
@@ -74,7 +80,7 @@ export function TaskRow({
       onSwipeableWillOpen={() => void Haptics.selectionAsync()}
       renderRightActions={() => (
         <View style={{ flexDirection: "row" }}>
-          {action(done ? "Undo" : "Done", colors.completed, () => onToggle(!done))}
+          {canCheck ? action(done ? "Undo" : "Done", colors.completed, () => onToggle(!done)) : null}
           {action("Delete", colors.danger, onDelete)}
         </View>
       )}
@@ -82,7 +88,7 @@ export function TaskRow({
       <View
         style={[styles.row, { backgroundColor: colors.raised, borderBottomColor: colors.border }]}
         accessibilityActions={[
-          { name: "activate", label: done ? "Mark not done" : "Mark done" },
+          ...(canCheck ? [{ name: "activate", label: done ? "Mark not done" : "Mark done" }] : []),
           { name: "delete", label: "Delete" },
         ]}
         onAccessibilityAction={(e) => {
@@ -90,18 +96,26 @@ export function TaskRow({
           else onToggle(!done);
         }}
       >
-        <Pressable
-          accessibilityRole="checkbox"
-          accessibilityState={{ checked: done }}
-          accessibilityLabel={task.title}
-          hitSlop={10}
-          onPress={() => {
-            void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-            onToggle(!done);
-          }}
-        >
-          <Check on={done} />
-        </Pressable>
+        {canCheck ? (
+          <Pressable
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked: done }}
+            accessibilityLabel={task.title}
+            hitSlop={12}
+            onPress={() => {
+              void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              onToggle(!done);
+            }}
+          >
+            <Check on={done} />
+          </Pressable>
+        ) : (
+          <View
+            accessible
+            accessibilityLabel={`${task.title}: not due today`}
+            style={[styles.check, { borderColor: colors.borderStrong, borderStyle: "dashed", opacity: 0.7 }]}
+          />
+        )}
         <View style={{ flex: 1, gap: 2 }}>
           <AppText
             numberOfLines={2}
@@ -109,13 +123,45 @@ export function TaskRow({
           >
             {task.title}
           </AppText>
-          {task.project_title ? (
+          {repeat ? (
+            <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 6, rowGap: 2 }}>
+              <View
+                style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: 3,
+                  height: 20,
+                  paddingHorizontal: 6,
+                  borderRadius: 10,
+                  backgroundColor: colors.soft,
+                }}
+              >
+                <Feather name="repeat" size={11} color={colors.accentText} />
+                <AppText size={12} bold tone="accent">
+                  {repeat.badge}
+                </AppText>
+              </View>
+              <AppText size={12} tone={repeat.accent ? "accent" : "muted"} bold={repeat.accent}>
+                {repeat.when}
+              </AppText>
+              {repeat.missed > 0 ? (
+                <AppText size={12} tone="danger" bold>
+                  · {repeat.missed} missed
+                </AppText>
+              ) : null}
+              {task.project_title ? (
+                <AppText size={12} tone="muted" numberOfLines={1}>
+                  · {task.project_title}
+                </AppText>
+              ) : null}
+            </View>
+          ) : task.project_title ? (
             <AppText size={12} tone="muted" numberOfLines={1}>
               {task.project_title}
             </AppText>
           ) : null}
         </View>
-        {task.due_date ? (
+        {task.due_date && !repeat ? (
           <AppText size={12} tone={late ? "danger" : "muted"}>
             {when}
           </AppText>

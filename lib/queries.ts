@@ -15,8 +15,7 @@ import {
   setTaskStatus,
   type NewTask,
   type Task,
-  type TaskStatus,
-} from "@/lib/api/tasks";
+  type TaskStatus, deleteRecurring } from "@/lib/api/tasks";
 import { addDays, dayKey, deviceTz, endOfDay, isLateDue, startOfDay } from "@/lib/dates";
 
 /** Query keys. Everything that counts days carries the zone. */
@@ -52,7 +51,8 @@ export function pickDayTasks(rows: Task[], day: Date, isToday: boolean): Task[] 
     if (!t.due_date) return isToday && t.status !== "Complete";
     const due = new Date(t.due_date).getTime();
     if (due >= start && due <= end) return true;
-    return isToday && due < start && t.status !== "Complete";
+    // A missed copy of a repeating task is not carried over (web: "N missed" on its row).
+    return isToday && due < start && t.status !== "Complete" && !t.template_id;
   });
   return picked.sort((a, b) => {
     const doneA = a.status === "Complete" ? 1 : 0;
@@ -114,12 +114,13 @@ export function useProjectOpenTasks(projectId: string | undefined) {
     queryKey: qk.projectOpen(uid, projectId ?? ""),
     queryFn: () => {
       const now = new Date();
-      return getTasksByProject(projectId!, addDays(now, -365), addDays(now, 365));
+      return getTasksByProject(projectId!, addDays(now, -365), addDays(now, 365), deviceTz());
     },
     enabled: !!uid && !!projectId,
     select: (rows) =>
       rows
-        .filter((t) => t.status !== "Complete")
+        // A repeating row that isn't due today is its next copy: not open work yet.
+        .filter((t) => t.status !== "Complete" && !(t.repeat && !t.repeat.due_today))
         .sort((a, b) => {
           const da = a.due_date ? new Date(a.due_date).getTime() : Number.MAX_SAFE_INTEGER;
           const db = b.due_date ? new Date(b.due_date).getTime() : Number.MAX_SAFE_INTEGER;
@@ -144,7 +145,7 @@ export function useBoardTasks(projectId: string | undefined) {
     queryKey: [...qk.projectOpen(uid, projectId ?? ""), "board"],
     queryFn: () => {
       const now = new Date();
-      return getTasksByProject(projectId!, addDays(now, -365), addDays(now, 365));
+      return getTasksByProject(projectId!, addDays(now, -365), addDays(now, 365), deviceTz());
     },
     enabled: !!uid && !!projectId,
   });
@@ -258,6 +259,20 @@ export function useCreateProject() {
     mutationFn: (p: NewProject) => createProject(p),
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: ["projects", uid] });
+    },
+  });
+}
+
+/** "Every repeat": deletes the template and its open copies. */
+export function useDeleteRecurring() {
+  const client = useQueryClient();
+  const uid = useUserId();
+  return useMutation({
+    mutationFn: (templateId: string) => deleteRecurring(templateId),
+    onSettled: () => {
+      void client.invalidateQueries({ queryKey: ["tasks", uid] });
+      void client.invalidateQueries({ queryKey: ["projects", uid] });
+      invalidateStats(client, uid);
     },
   });
 }

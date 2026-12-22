@@ -17,7 +17,32 @@ export type Task = {
   completedAt?: string | null;
 };
 
-export type ProjectTask = Omit<Task, "project_title" | "template_id"> & { project_id: string };
+/**
+ * BUG-10 (web design B): with `repeats=series` the project list sends one row per
+ * repeating task (today's copy, else the next one) with this block.
+ */
+export type RepeatInfo = {
+  template_id: string;
+  every: RepeatEvery;
+  /** Week: weekday names (Monday…), else null. */
+  days: string[] | null;
+  /** Month: day of the month, else null. */
+  month_day: number | null;
+  /** Local YYYY-MM-DD of this row's copy. */
+  occurrence_date: string;
+  due_today: boolean;
+  done_today: boolean;
+  next_date: string | null;
+  missed: { task_id: string; date: string }[];
+};
+
+export type RepeatEvery = "Day" | "Week" | "Month";
+export const WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"] as const;
+
+export type ProjectTask = Omit<Task, "project_title" | "template_id"> & {
+  project_id: string;
+  repeat?: RepeatInfo | null;
+};
 
 export type Streak = {
   count: number;
@@ -50,11 +75,20 @@ export function getTasksByUser(userId: string, start: Date, end: Date) {
   );
 }
 
-/** Raw array, no envelope. */
-export function getTasksByProject(projectId: string, start: Date, end: Date) {
+/**
+ * Raw array, no envelope. `repeats=series` folds each repeating task into one
+ * row with a `repeat` block (the web does the same), so a daily task doesn't
+ * fill the list with a month of copies.
+ */
+export function getTasksByProject(projectId: string, start: Date, end: Date, tz?: string) {
   return api<ProjectTask[]>(
     "GET",
-    `/tasks/getTasksByProj/${enc(projectId)}${qs({ startDate: start.toISOString(), endDate: end.toISOString() })}`,
+    `/tasks/getTasksByProj/${enc(projectId)}${qs({
+      startDate: start.toISOString(),
+      endDate: end.toISOString(),
+      repeats: "series",
+      tz,
+    })}`,
   );
 }
 
@@ -93,10 +127,40 @@ export type NewTask = {
   project_id?: string;
   /** ISO; local midnight for a date-only task. */
   due_date?: string;
+  /** Repeating task (a template the server expands 31 days ahead). */
+  repeat?: {
+    every: RepeatEvery;
+    /** Week only: at least one weekday name. */
+    days?: string[];
+    /** ISO, local midnight of the first day. */
+    start: string;
+    /** ISO, local midnight of the last day; none = no end. */
+    end?: string;
+  };
 };
 
 export function createTask(t: NewTask) {
-  return apiData<unknown>("POST", "/tasks/create", { ...t, status: "Pending", isRecurring: false });
+  const { repeat, ...rest } = t;
+  if (!repeat) {
+    return apiData<unknown>("POST", "/tasks/create", { ...rest, status: "Pending", isRecurring: false });
+  }
+  return apiData<unknown>("POST", "/tasks/create", {
+    title: rest.title,
+    description: rest.description,
+    priority: rest.priority,
+    project_id: rest.project_id,
+    status: "Pending",
+    isRecurring: true,
+    repeat_every: repeat.every,
+    ...(repeat.every === "Week" ? { repeat_days: repeat.days } : {}),
+    start_date: repeat.start,
+    ...(repeat.end ? { end_date: repeat.end } : {}),
+  });
+}
+
+/** "This and every repeat": deletes the template and its open copies. */
+export function deleteRecurring(templateId: string) {
+  return apiData<unknown>("DELETE", `/tasks/deleteRecurringTasks/${enc(templateId)}`);
 }
 
 /** Soft delete (the web's Delete). */

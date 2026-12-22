@@ -7,13 +7,37 @@ import Feather from "@expo/vector-icons/Feather";
 import { AppText, Chip, Field } from "@/components/ui";
 import { SheetHeader, SheetPrimary, SheetRow } from "@/components/Sheet";
 import { errorMessage } from "@/lib/api/errors";
-import type { TaskPriority } from "@/lib/api/tasks";
+import { WEEKDAYS, type RepeatEvery, type TaskPriority } from "@/lib/api/tasks";
 import { addDays, dueLabel, startOfDay } from "@/lib/dates";
 import { useCreateTask, useMyProjects, useProjectsOverview } from "@/lib/queries";
 import { useTheme } from "@/theme/ThemeProvider";
 
 type When = "today" | "tomorrow" | "pick" | "none";
 const PRIORITIES: TaskPriority[] = ["Low", "Medium", "High"];
+type Repeat = "never" | RepeatEvery;
+const REPEATS: { value: Repeat; label: string }[] = [
+  { value: "never", label: "Never" },
+  { value: "Day", label: "Daily" },
+  { value: "Week", label: "Weekly" },
+  { value: "Month", label: "Monthly" },
+];
+const SHORT_DAY: Record<string, string> = {
+  Monday: "Mon",
+  Tuesday: "Tue",
+  Wednesday: "Wed",
+  Thursday: "Thu",
+  Friday: "Fri",
+  Saturday: "Sat",
+  Sunday: "Sun",
+};
+function ordinal(n: number): string {
+  const tens = n % 100;
+  if (tens >= 11 && tens <= 13) return `${n}th`;
+  return `${n}${n % 10 === 1 ? "st" : n % 10 === 2 ? "nd" : n % 10 === 3 ? "rd" : "th"}`;
+}
+
+/** Weekday name of a date, Monday-first names as the API wants. */
+const weekdayOf = (d: Date) => WEEKDAYS[(d.getDay() + 6) % 7];
 
 /** New task: native sheet (iOS form sheet at medium detent, Android Material bottom sheet, design B). */
 const android = Platform.OS === "android";
@@ -23,7 +47,7 @@ export default function NewTaskSheet() {
   const create = useCreateTask();
   const projects = useMyProjects();
   const overview = useProjectsOverview();
-  const params = useLocalSearchParams<{ projectId?: string }>();
+  const params = useLocalSearchParams<{ projectId?: string; repeat?: string }>();
   const [title, setTitle] = useState("");
   const [when, setWhen] = useState<When>("today");
   const [picked, setPicked] = useState(() => addDays(startOfDay(new Date()), 2));
@@ -32,6 +56,12 @@ export default function NewTaskSheet() {
   const [projectId, setProjectId] = useState<string | undefined>(params.projectId || undefined);
   const [projectsOpen, setProjectsOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Repeating (web: Repeat every / days / start / end). Priority is always Medium for repeats on the server.
+  const [repeat, setRepeat] = useState<Repeat>(params.repeat ? "Day" : "never");
+  const [days, setDays] = useState<string[]>(() => [weekdayOf(new Date())]);
+  const [endsOn, setEndsOn] = useState<Date | null>(null);
+  const [showEndPicker, setShowEndPicker] = useState(false);
+  const repeating = repeat !== "never";
 
   const trimmed = title.trim();
   const valid = trimmed.length >= 2 && trimmed.length <= 100;
@@ -61,14 +91,35 @@ export default function NewTaskSheet() {
       setError("Give the task a title of 2 to 100 characters.");
       return;
     }
+    const start = due() ?? startOfDay(new Date());
+    if (repeating && repeat === "Week" && days.length === 0) {
+      setError("Pick at least one day for a weekly repeat.");
+      return;
+    }
+    if (repeating && endsOn && startOfDay(endsOn) < start) {
+      setError("The end date is before the start date.");
+      return;
+    }
     setError(null);
     create.mutate(
-      {
-        title: trimmed,
-        priority,
-        project_id: projectId,
-        due_date: due()?.toISOString(),
-      },
+      repeating
+        ? {
+            title: trimmed,
+            priority: "Medium",
+            project_id: projectId,
+            repeat: {
+              every: repeat,
+              days: repeat === "Week" ? WEEKDAYS.filter((d) => days.includes(d)) : undefined,
+              start: start.toISOString(),
+              end: endsOn ? startOfDay(endsOn).toISOString() : undefined,
+            },
+          }
+        : {
+            title: trimmed,
+            priority,
+            project_id: projectId,
+            due_date: due()?.toISOString(),
+          },
       {
         onSuccess: () => {
           void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
@@ -98,7 +149,7 @@ export default function NewTaskSheet() {
       keyboardShouldPersistTaps="handled"
     >
       <SheetHeader
-        title="New task"
+        title={repeating ? "New repeating task" : "New task"}
         action={create.isPending ? "Adding…" : "Add"}
         onAction={submit}
         actionDisabled={!valid || create.isPending}
@@ -152,7 +203,7 @@ export default function NewTaskSheet() {
           setWhen("pick");
           setShowPicker(true);
         })}
-        {chip("No date", when === "none", () => setWhen("none"))}
+        {repeating ? null : chip("No date", when === "none", () => setWhen("none"))}
       </View>
       {showPicker && Platform.OS === "ios" ? (
         <DateTimePicker
@@ -170,12 +221,72 @@ export default function NewTaskSheet() {
 
       <View>
         <AppText size={13} tone="muted" bold>
-          Priority
+          Repeat
         </AppText>
-        <View style={{ flexDirection: "row", columnGap: 8 }}>
-          {PRIORITIES.map((p) => chip(p, priority === p, () => setPriority(p)))}
+        <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 8 }}>
+          {REPEATS.map((r) =>
+            chip(r.label, repeat === r.value, () => {
+              setRepeat(r.value);
+              if (r.value !== "never" && when === "none") setWhen("today");
+            }),
+          )}
         </View>
+        {repeat === "Week" ? (
+          <View accessibilityLabel="Repeat on" style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 6 }}>
+            {WEEKDAYS.map((d) => (
+              <Chip
+                key={d}
+                label={SHORT_DAY[d]}
+                check={false}
+                selected={days.includes(d)}
+                onPress={() => setDays((cur) => (cur.includes(d) ? cur.filter((x) => x !== d) : [...cur, d]))}
+              />
+            ))}
+          </View>
+        ) : null}
+        {repeating ? (
+          <>
+            <AppText size={13} tone="muted">
+              Starts {dueLabel((due() ?? startOfDay(new Date())).toISOString()) || "today"}
+              {repeat === "Month" ? `, then on the ${ordinal((due() ?? new Date()).getDate())} of each month` : ""}. It
+              shows in Repeating as one row.
+            </AppText>
+            <AppText size={13} tone="muted" bold style={{ marginTop: 8 }}>
+              Ends
+            </AppText>
+            <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 8 }}>
+              {chip("Never", !endsOn, () => setEndsOn(null))}
+              {chip(endsOn ? `On ${dueLabel(startOfDay(endsOn).toISOString())}` : "On a date", !!endsOn, () =>
+                setShowEndPicker(true),
+              )}
+            </View>
+            {showEndPicker ? (
+              <DateTimePicker
+                value={endsOn ?? addDays(due() ?? startOfDay(new Date()), 30)}
+                mode="date"
+                display={android ? undefined : "inline"}
+                minimumDate={due() ?? startOfDay(new Date())}
+                accentColor={colors.accent}
+                onChange={(e, d) => {
+                  setShowEndPicker(false);
+                  if (e.type === "set" && d) setEndsOn(d);
+                }}
+              />
+            ) : null}
+          </>
+        ) : null}
       </View>
+
+      {repeating ? null : (
+        <View>
+          <AppText size={13} tone="muted" bold>
+            Priority
+          </AppText>
+          <View style={{ flexDirection: "row", columnGap: 8 }}>
+            {PRIORITIES.map((p) => chip(p, priority === p, () => setPriority(p)))}
+          </View>
+        </View>
+      )}
 
       <View>
         <SheetRow label="Project" value={projectName} onPress={() => setProjectsOpen((v) => !v)} expanded={projectsOpen} />

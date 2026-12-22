@@ -9,7 +9,16 @@ import { AppText, Button, Chip, EmptyState } from "@/components/ui";
 import { BigTitle, HeaderOverlay, useHeaderScroll } from "@/components/BigHeader";
 import { errorMessage } from "@/lib/api/errors";
 import { useSlowFlag } from "@/hooks/useSlowFlag";
-import { sectionTasks, useDeleteTask, useTaskList, useToggleTask, useUserId } from "@/lib/queries";
+import {
+  sectionTasks,
+  useDeleteRecurring,
+  useDeleteTask,
+  useTaskList,
+  useToggleTask,
+  useUserId,
+} from "@/lib/queries";
+import { foldUserSeries, type RepeatRowInfo } from "@/lib/repeating";
+import { confirmRepeatDelete } from "@/components/RepeatDelete";
 import { useTheme } from "@/theme/ThemeProvider";
 
 type Filter = "all" | "today" | "late";
@@ -29,16 +38,35 @@ export default function TasksScreen() {
   const list = useTaskList();
   const toggle = useToggleTask();
   const remove = useDeleteTask();
+  const removeSeries = useDeleteRecurring();
   const [refreshing, setRefreshing] = useState(false);
   const [showDone, setShowDone] = useState(false);
   const slow = useSlowFlag(list.isPending);
 
+  // Repeating tasks: one row each in their own section (web design B), not a copy per day.
+  const folded = useMemo(() => foldUserSeries(list.data ?? []), [list.data]);
+  const repeatInfo = useMemo(() => {
+    const m = new Map<string, RepeatRowInfo>();
+    for (const r of folded.series) m.set(r.task.task_id, r.info);
+    return m;
+  }, [folded]);
   const sections = useMemo(() => {
-    const all = sectionTasks(list.data ?? []).filter((s) =>
-      filter === "all" ? true : filter === "today" ? s.key === "today" : s.key === "late",
+    const base = sectionTasks(folded.plain);
+    const series = folded.series.filter((r) => filter !== "today" || r.info.dueToday).map((r) => r.task);
+    const withRepeat = [
+      ...base.filter((s) => s.key === "late" || s.key === "today"),
+      ...(series.length > 0 && filter !== "late" ? [{ key: "repeating", title: "Repeating", data: series }] : []),
+      ...base.filter((s) => s.key !== "late" && s.key !== "today"),
+    ];
+    const all = withRepeat.filter((s) =>
+      filter === "all"
+        ? true
+        : filter === "today"
+          ? s.key === "today" || s.key === "repeating"
+          : s.key === "late",
     );
     return all.map((s) => (s.key === "done" && !showDone ? { ...s, data: [] , count: s.data.length } : { ...s, count: s.data.length }));
-  }, [list.data, showDone, filter]);
+  }, [folded, showDone, filter]);
   const hasAny = (list.data ?? []).length > 0;
 
   const open = useMemo(
@@ -144,17 +172,31 @@ export default function TasksScreen() {
             </AppText>
           )
         }
-        renderItem={({ item }) => (
-          <TaskRow
-            task={item}
-            onToggle={(done) => toggle.mutate({ task: item, done })}
-            onDelete={() =>
-              remove.mutate(item, {
-                onError: (e) => Alert.alert("Couldn't delete", errorMessage(e)),
-              })
-            }
-          />
-        )}
+        renderItem={({ item, section }) => {
+          const info = section.key === "repeating" ? repeatInfo.get(item.task_id) : undefined;
+          const deleteOne = () =>
+            remove.mutate(item, {
+              onError: (e) => Alert.alert("Couldn't delete", errorMessage(e)),
+            });
+          return (
+            <TaskRow
+              task={item}
+              repeat={info}
+              onToggle={(done) => toggle.mutate({ task: item, done })}
+              onDelete={() =>
+                info
+                  ? confirmRepeatDelete(item.title, info.dueToday, {
+                      one: deleteOne,
+                      all: () =>
+                        removeSeries.mutate(info.templateId, {
+                          onError: (e) => Alert.alert("Couldn't delete", errorMessage(e)),
+                        }),
+                    })
+                  : deleteOne()
+              }
+            />
+          );
+        }}
       />
       {android ? <HeaderOverlay title="Tasks" collapsed={header.collapsed} /> : null}
       <Fab extended={header.extended} />

@@ -11,10 +11,13 @@ import { AppText, Button, EmptyState, IconButton } from "@/components/ui";
 import { BigTitle, HeaderOverlay, useHeaderScroll } from "@/components/BigHeader";
 import { errorMessage, friendlyLoadError } from "@/lib/api/errors";
 import type { ProjectOverviewRow } from "@/lib/api/projects";
-import type { Task } from "@/lib/api/tasks";
+import type { ProjectTask, RepeatInfo, Task } from "@/lib/api/tasks";
+import { REPEAT_PREVIEW, projectRepeatInfo, repeatCounts, sortSeries } from "@/lib/repeating";
+import { confirmRepeatDelete } from "@/components/RepeatDelete";
 import { useSlowFlag } from "@/hooks/useSlowFlag";
 import {
   useBoardTasks,
+  useDeleteRecurring,
   useDeleteTask,
   useProjectsOverview,
   useToggleTask,
@@ -39,6 +42,9 @@ export default function ProjectsScreen() {
   const [pickerOpen, setPickerOpen] = useState(false);
   const [showDone, setShowDone] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const [repeatOpen, setRepeatOpen] = useState(true);
+  const [repeatAll, setRepeatAll] = useState(false);
+  const removeSeries = useDeleteRecurring();
   const slow = useSlowFlag(ov.isPending);
 
   // Re-read on focus: the New project sheet stores the new board here.
@@ -75,7 +81,14 @@ export default function ProjectsScreen() {
     }
   }, [client, uid]);
 
-  const rows = (tasks.data ?? []) as unknown as Task[];
+  const all_ = (tasks.data ?? []) as (ProjectTask & { repeat?: RepeatInfo | null })[];
+  // Repeating tasks get their own section above Up next (web design B).
+  const series = sortSeries(
+    all_
+      .filter((t): t is ProjectTask & { repeat: RepeatInfo } => !!t.repeat)
+      .map((t) => ({ task: t, status: t.status, title: t.title, sortKey: t.repeat.occurrence_date, info: projectRepeatInfo(t) })),
+  );
+  const rows = all_.filter((t) => !t.repeat) as unknown as Task[];
   const open = rows.filter((t) => t.status !== "Complete");
   const done = rows.filter((t) => t.status === "Complete");
   const index = board ? active.findIndex((p) => p.project_id === board.project_id) : -1;
@@ -259,6 +272,73 @@ export default function ProjectsScreen() {
                 </View>
               </View>
             </View>
+
+            {board.status !== "archived" || series.length > 0 ? (
+              <View style={{ paddingTop: 12 }}>
+                <View style={{ flexDirection: "row", alignItems: "center", paddingLeft: 16, paddingRight: 4, minHeight: 48, gap: 8 }}>
+                  <AppText size={13} tone="muted" bold accessibilityRole="header" style={{ letterSpacing: 0.8 }}>
+                    REPEATING
+                  </AppText>
+                  <AppText size={13} tone="muted" numberOfLines={1} style={{ flex: 1 }}>
+                    {repeatCounts(series)}
+                  </AppText>
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => router.push({ pathname: "/new-task", params: { projectId: board.project_id, repeat: "1" } })}
+                    style={{ minHeight: 48, flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 8 }}
+                  >
+                    <Feather name="plus" size={16} color={colors.accentText} />
+                    <AppText size={14} tone="accent" bold>
+                      New repeating
+                    </AppText>
+                  </Pressable>
+                  {series.length > 0 ? (
+                    <IconButton
+                      name={repeatOpen ? "chevron-down" : "chevron-right"}
+                      label={repeatOpen ? "Hide repeating tasks" : "Show repeating tasks"}
+                      onPress={() => setRepeatOpen((v) => !v)}
+                      color={colors.textMuted}
+                    />
+                  ) : null}
+                </View>
+                {repeatOpen && series.length > 0 ? (
+                  <View>
+                    {(repeatAll ? series : series.slice(0, REPEAT_PREVIEW)).map((r) => (
+                      <TaskRow
+                        key={r.task.task_id}
+                        task={r.task as unknown as Task}
+                        repeat={r.info}
+                        onToggle={(d) => toggle.mutate({ task: r.task as unknown as Task, done: d })}
+                        onDelete={() =>
+                          confirmRepeatDelete(r.task.title, r.info.dueToday, {
+                            one: () =>
+                              remove.mutate(r.task as unknown as Task, {
+                                onError: (e) => Alert.alert("Couldn't delete", errorMessage(e)),
+                              }),
+                            all: () =>
+                              removeSeries.mutate(r.info.templateId, {
+                                onError: (e) => Alert.alert("Couldn't delete", errorMessage(e)),
+                              }),
+                          })
+                        }
+                      />
+                    ))}
+                    {series.length > REPEAT_PREVIEW ? (
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityState={{ expanded: repeatAll }}
+                        onPress={() => setRepeatAll((v) => !v)}
+                        style={{ minHeight: 48, justifyContent: "center", paddingHorizontal: 16 }}
+                      >
+                        <AppText size={14} tone="accent" bold>
+                          {repeatAll ? "Show fewer" : `Show ${series.length - REPEAT_PREVIEW} more repeating`}
+                        </AppText>
+                      </Pressable>
+                    ) : null}
+                  </View>
+                ) : null}
+              </View>
+            ) : null}
 
             <AppText
               size={13}
