@@ -6,14 +6,18 @@ import ReanimatedSwipeable, {
 import * as Haptics from "expo-haptics";
 import Feather from "@expo/vector-icons/Feather";
 import { AppText } from "@/components/ui";
+import { router } from "expo-router";
 import { DoneCheck, NotDueCheck } from "@/components/DoneCheck";
+import { JustAddedGlow, useIsJustAdded } from "@/components/JustAddedGlow";
 import type { RepeatRowInfo } from "@/lib/repeating";
 import { dueLabel, isLateDue } from "@/lib/dates";
 import type { Task } from "@/lib/api/tasks";
 import { useTheme } from "@/theme/ThemeProvider";
 
+export const openTask = (taskId: string) => router.push({ pathname: "/edit-task", params: { taskId } });
+
 /**
- * One task. Tap the circle to check it off. Swipe left for Done and Delete
+ * One task. Tap the circle to check it off, the row to edit it. Swipe left for Done and Delete
  * (the design's iOS row actions; Android gets the same gesture).
  */
 export function TaskRow({
@@ -22,7 +26,10 @@ export function TaskRow({
   onDelete,
   repeat,
 }: {
-  task: Pick<Task, "task_id" | "title" | "status" | "due_date" | "priority"> & { project_title?: string | null };
+  task: Pick<Task, "task_id" | "title" | "status" | "due_date" | "priority"> & {
+    project_title?: string | null;
+    template_id?: string | null;
+  };
   onToggle: (done: boolean) => void;
   onDelete: () => void;
   /** A repeating row (web design B): badge, "Today" / "Next Thu 17", missed count; check only when due today. */
@@ -34,6 +41,17 @@ export function TaskRow({
   const late = !done && !repeat && isLateDue(task.due_date);
   const when = dueLabel(task.due_date);
   const canCheck = !repeat || repeat.dueToday;
+  const glow = useIsJustAdded(task.task_id, repeat?.templateId ?? task.template_id);
+  const actions = {
+    accessibilityActions: [
+      ...(canCheck ? [{ name: "toggle", label: done ? "Mark not done" : "Mark done" }] : []),
+      { name: "delete", label: "Delete" },
+    ],
+    onAccessibilityAction: (e: { nativeEvent: { actionName: string } }) => {
+      if (e.nativeEvent.actionName === "delete") onDelete();
+      else if (e.nativeEvent.actionName === "toggle") onToggle(!done);
+    },
+  };
 
   const action = (label: string, bg: string, onPress: () => void) => (
     <Pressable
@@ -67,21 +85,20 @@ export function TaskRow({
     >
       <View
         style={[styles.row, { backgroundColor: colors.raised, borderBottomColor: colors.border }]}
-        accessibilityActions={[
-          ...(canCheck ? [{ name: "activate", label: done ? "Mark not done" : "Mark done" }] : []),
-          { name: "delete", label: "Delete" },
-        ]}
-        onAccessibilityAction={(e) => {
-          if (e.nativeEvent.actionName === "delete") onDelete();
-          else onToggle(!done);
-        }}
       >
         {canCheck ? (
           <DoneCheck done={done} title={task.title} onToggle={() => onToggle(!done)} />
         ) : (
           <NotDueCheck title={task.title} />
         )}
-        <View style={{ flex: 1, gap: 2 }}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityHint="Opens the task"
+          {...actions}
+          onPress={() => openTask(task.task_id)}
+          style={styles.open}
+        >
+          <View style={{ flex: 1, gap: 2 }}>
           <AppText
             numberOfLines={2}
             style={done ? { textDecorationLine: "line-through", color: colors.textMuted } : undefined}
@@ -137,6 +154,8 @@ export function TaskRow({
             style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: colors.warning }}
           />
         ) : null}
+        </Pressable>
+        <JustAddedGlow on={glow} />
       </View>
     </ReanimatedSwipeable>
   );
@@ -153,5 +172,6 @@ const styles = StyleSheet.create({
     minHeight: 60,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
+  open: { flex: 1, minHeight: 48, flexDirection: "row", alignItems: "center", gap: 8 },
   action: { width: 84, alignItems: "center", justifyContent: "center" },
 });

@@ -4,6 +4,7 @@ import Animated, { LinearTransition } from "react-native-reanimated";
 import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppText } from "@/components/ui";
+import { useKeyboardOpen } from "@/components/BottomSheet";
 import { useTheme } from "@/theme/ThemeProvider";
 
 const open = (projectId?: string) =>
@@ -37,7 +38,9 @@ const TAB_BAR = 80;
 export function Fab({ projectId, extended = true }: { projectId?: string; extended?: boolean } = {}) {
   const { colors, shape } = useTheme();
   const insets = useSafeAreaInsets();
-  if (Platform.OS !== "android") return null;
+  const keyboard = useKeyboardOpen();
+  // The keyboard would push it to the top of the screen, behind the new-task sheet.
+  if (Platform.OS !== "android" || keyboard) return null;
   return (
     <View
       pointerEvents="box-none"

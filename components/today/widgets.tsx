@@ -5,7 +5,9 @@ import { router } from "expo-router";
 import Svg, { Circle } from "react-native-svg";
 import { AppText, Button, Heading, Segmented } from "@/components/ui";
 import { DoneCheck } from "@/components/DoneCheck";
-import { WidgetBody, WidgetCard } from "@/components/today/WidgetCard";
+import { JustAddedGlow, useIsJustAdded } from "@/components/JustAddedGlow";
+import { openTask } from "@/components/TaskRow";
+import { useWidgetEditing, WidgetBody, WidgetCard } from "@/components/today/WidgetCard";
 import { addDays, dayKey, isLateDue, startOfWeek, timeLabel } from "@/lib/dates";
 import type { Task } from "@/lib/api/tasks";
 import {
@@ -113,6 +115,10 @@ export function DoneWidget({
 
 /* --------------------------------------------------------- Today's tasks */
 
+function TaskGlow({ task }: { task: Task }) {
+  return <JustAddedGlow on={useIsJustAdded(task.task_id, task.template_id)} />;
+}
+
 export function TasksWidget({
   tasks,
   loading,
@@ -130,6 +136,7 @@ export function TasksWidget({
 }) {
   const { colors } = useTheme();
   const toggle = useToggleTask();
+  const editing = useWidgetEditing();
   const shown = tasks?.slice(0, 4) ?? [];
   return (
     <WidgetCard
@@ -161,7 +168,13 @@ export function TasksWidget({
                 }}
               >
                 <DoneCheck done={done} title={t.title} onToggle={() => toggle.mutate({ task: t, done: !done })} />
-                <View style={{ flex: 1 }}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityHint="Opens the task"
+                  disabled={editing}
+                  onPress={() => openTask(t.task_id)}
+                  style={{ flex: 1, minHeight: 44, justifyContent: "center" }}
+                >
                   <AppText
                     numberOfLines={1}
                     style={done ? { textDecorationLine: "line-through", color: colors.textMuted } : undefined}
@@ -173,7 +186,8 @@ export function TasksWidget({
                       {t.project_title}
                     </AppText>
                   ) : null}
-                </View>
+                </Pressable>
+                <TaskGlow task={t} />
                 <AppText size={12} tone={late ? "danger" : "muted"}>
                   {late && !timeLabel(t.due_date) ? "Late" : when}
                 </AppText>
@@ -459,6 +473,7 @@ export function WinsWidget() {
 export function BoardWidget() {
   const { colors } = useTheme();
   const ov = useProjectsOverview();
+  const editing = useWidgetEditing();
   const project = useMemo(() => {
     const rows = [...(ov.data?.projects ?? []), ...(ov.data?.shared ?? [])].filter((p) => p.status === "active");
     return rows.sort((a, b) => b.total - b.done - (a.total - a.done))[0];
@@ -494,12 +509,17 @@ export function BoardWidget() {
           </AppText>
         ) : (
           (tasks.data ?? []).slice(0, 3).map((t, i) => (
-            <View
+            <Pressable
               key={t.task_id}
+              accessibilityRole="button"
+              accessibilityHint="Opens the task"
+              disabled={editing}
+              onPress={() => openTask(t.task_id)}
               style={{
                 flexDirection: "row",
+                alignItems: "center",
                 gap: 8,
-                paddingVertical: 6,
+                minHeight: 44,
                 borderTopWidth: i === 0 ? 0 : 1,
                 borderTopColor: colors.border,
               }}
@@ -513,7 +533,7 @@ export function BoardWidget() {
               >
                 {label(t)}
               </AppText>
-            </View>
+            </Pressable>
           ))
         )}
       </WidgetBody>

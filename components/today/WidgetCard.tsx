@@ -5,6 +5,8 @@ import { useTheme } from "@/theme/ThemeProvider";
 
 /** Edit mode: EditableWidget hands its footer (grip, size, remove) to the card. */
 export const EditFooter = createContext<ReactNode>(null);
+/** True while widgets are being arranged: rows inside don't open tasks then. */
+export const useWidgetEditing = () => useContext(EditFooter) !== null;
 
 /** Design B widget card: 1 dp border, radius 16, padding 16, title Lato 700 15. */
 export function WidgetCard({

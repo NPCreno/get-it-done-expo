@@ -12,12 +12,20 @@ import { useEffect, useState } from "react";
 import { Platform } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
+import { Snackbar } from "@/components/Snackbar";
 import { ApiError } from "@/lib/api/errors";
 import { useSession } from "@/lib/auth/session";
 import { ThemeProvider, useTheme } from "@/theme/ThemeProvider";
 
 /** Design B: Android bottom sheet top corners 28; iOS form sheet 24. */
 const SHEET_RADIUS = Platform.OS === "android" ? 28 : 24;
+
+const EDITOR_OPTIONS = {
+  presentation: "transparentModal",
+  animation: "none",
+  headerShown: false,
+  contentStyle: { backgroundColor: "transparent" },
+} as const;
 
 SplashScreen.preventAutoHideAsync().catch(() => undefined);
 
@@ -55,16 +63,9 @@ function RootStack() {
         <Stack.Screen name="index" />
         <Stack.Protected guard={signedIn}>
           <Stack.Screen name="(tabs)" />
-          <Stack.Screen
-            name="new-task"
-            options={{
-              presentation: "formSheet",
-              sheetAllowedDetents: [0.6, 1],
-              sheetGrabberVisible: true,
-              sheetCornerRadius: SHEET_RADIUS,
-              headerShown: false,
-            }}
-          />
+          {/* The task editor draws its own sheet (components/BottomSheet). */}
+          <Stack.Screen name="new-task" options={EDITOR_OPTIONS} />
+          <Stack.Screen name="edit-task" options={EDITOR_OPTIONS} />
           <Stack.Screen
             name="new-project"
             options={{
@@ -100,6 +101,7 @@ function RootStack() {
           <Stack.Screen name="(auth)" />
         </Stack.Protected>
       </Stack>
+      {signedIn ? <Snackbar /> : null}
     </>
   );
 }

@@ -59,10 +59,18 @@ Notes: the runtime version is the SDK version (`runtimeVersion.policy: "sdkVersi
 - [ ] Swipe left: Done / Undo and Delete. Delete removes at once; it comes back if the server call fails.
 - [ ] Late shows only for date-only tasks due before today, or timed tasks past their time.
 
-## New task
+## Task editor (design E1 "Quick + expand")
 
-- [ ] iPhone: + in the header. Android: round button bottom right.
-- [ ] Title 2-100 chars, Today / Tomorrow / Pick date / No date, priority, project.
+- [ ] + (iPhone header, Android button) opens a small sheet above the keyboard; Today is preset, Add looks off until there is a name.
+- [ ] Add with no name shakes the name once and says "Give it a name" (no shake with Reduce Motion).
+- [ ] Chips open small pickers: When (native date and time pickers), Project (search at 8+, New project comes back selected), Priority, Repeat (days, Ends never / on a date / after N times, plain summary).
+- [ ] Enter or Add saves and closes: the new row glows once and "Added … Undo" shows for 5 s. Undo removes it.
+- [ ] Long-press Add saves and keeps the sheet open for the next task.
+- [ ] More, or dragging up, grows the same sheet to full height with everything typed so far.
+- [ ] Tap a task (Tasks, a board, the Today widgets): opens full height with Save and a bin. Name, note, due, project, priority and subtasks save.
+- [ ] Subtasks: Enter adds the next one, drag the handle to reorder (order is kept on this phone), swipe left to delete.
+- [ ] Unsaved edits + swipe down, backdrop, X or Android Back asks "Discard changes?".
+- [ ] A repeating task opens as one copy; its bin asks "Only this task" or "This and every repeat".
 - [ ] Saved task shows in Tasks, Today and the right board, and on the web.
 
 ## Projects
@@ -102,11 +110,11 @@ Notes: the runtime version is the SDK version (`runtimeVersion.policy: "sdkVersi
 
 ## Repeating tasks, live drag, check animation (Dec 22)
 
-- [ ] New task: Repeat Daily / Weekly (pick days) / Monthly, Ends Never or on a date; Priority hides for repeats. Title reads "New repeating task".
+- [ ] New task: Repeat Daily / Weekly (pick days) / Monthly; Priority hides for repeats. The full editor's title reads "New repeating task".
 - [ ] The new repeat shows once in Tasks > Repeating (badge, "Today" or "Next Thu 17"), not as a copy per day.
 - [ ] A board shows REPEATING above Up next with "1 due today · N total", "+ New repeating", collapse, and Show more after 3.
 - [ ] A row not due today has a dashed check you can't tick; due today ticks and shows "Done · Next …".
-- [ ] Swipe Delete on a repeat asks "Only today's" or "Every repeat".
+- [ ] Swipe Delete on a repeat asks "Only this task" or "This and every repeat".
 - [ ] Edit widgets: while dragging, the other widgets slide out of the way at once; releasing keeps the order.
 - [ ] Ticking a task plays the ripple (ring sweep, fill, tick, ripple ring) with a light tap and a success buzz; unticking sweeps back. Classic fills amber, Calm and Field green. With Remove animations on, it fades in 100 ms.
 

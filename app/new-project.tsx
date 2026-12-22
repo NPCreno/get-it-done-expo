@@ -3,11 +3,12 @@ import { Platform, Pressable, ScrollView, View } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import Feather from "@expo/vector-icons/Feather";
 import * as Haptics from "expo-haptics";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { AppText, Field } from "@/components/ui";
 import { SheetHeader, SheetPrimary } from "@/components/Sheet";
 import { errorMessage } from "@/lib/api/errors";
 import { PROJECT_COLORS } from "@/lib/projectColors";
+import { useJustAdded } from "@/lib/justAdded";
 import { useCreateProject } from "@/lib/queries";
 import { useTheme } from "@/theme/ThemeProvider";
 
@@ -19,6 +20,8 @@ const BOARD_KEY = "gid.board";
 export default function NewProjectSheet() {
   const { colors } = useTheme();
   const create = useCreateProject();
+  /** Opened from the task editor: hand the project back instead of switching boards. */
+  const { pick } = useLocalSearchParams<{ pick?: string }>();
   const [title, setTitle] = useState("");
   const [color, setColor] = useState<(typeof PROJECT_COLORS)[number]>(PROJECT_COLORS[0]);
   const [error, setError] = useState<string | null>(null);
@@ -36,7 +39,8 @@ export default function NewProjectSheet() {
       {
         onSuccess: (p) => {
           void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-          if (p?.project_id) void AsyncStorage.setItem(BOARD_KEY, p.project_id);
+          if (p?.project_id && pick) useJustAdded.getState().offerProject(p.project_id);
+          else if (p?.project_id) void AsyncStorage.setItem(BOARD_KEY, p.project_id);
           router.back();
         },
         onError: (e) => setError(errorMessage(e)),

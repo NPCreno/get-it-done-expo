@@ -3,6 +3,13 @@ import { api, apiData, qs } from "@/lib/api/client";
 export type TaskStatus = "Pending" | "Complete" | "Overdue";
 export type TaskPriority = "Low" | "Medium" | "High";
 
+export type Subtask = {
+  taskSubInstance_id: string;
+  title: string;
+  status: TaskStatus;
+  createdAt: string;
+};
+
 /** getTasksByUser row (fields the app reads). */
 export type Task = {
   task_id: string;
@@ -15,6 +22,9 @@ export type Task = {
   project_title: string | null;
   template_id: string | null;
   completedAt?: string | null;
+  subInstances?: Subtask[];
+  /** False when only the project owner or creator may delete it. */
+  can_delete?: boolean;
 };
 
 /**
@@ -139,12 +149,15 @@ export type NewTask = {
   };
 };
 
+/** A plain task comes back with `task_id`, a repeating one with `taskTemplate_id`. */
+export type CreatedTask = { task_id?: string; taskTemplate_id?: string };
+
 export function createTask(t: NewTask) {
   const { repeat, ...rest } = t;
   if (!repeat) {
-    return apiData<unknown>("POST", "/tasks/create", { ...rest, status: "Pending", isRecurring: false });
+    return apiData<CreatedTask>("POST", "/tasks/create", { ...rest, status: "Pending", isRecurring: false });
   }
-  return apiData<unknown>("POST", "/tasks/create", {
+  return apiData<CreatedTask>("POST", "/tasks/create", {
     title: rest.title,
     description: rest.description,
     priority: rest.priority,
@@ -156,6 +169,40 @@ export function createTask(t: NewTask) {
     start_date: repeat.start,
     ...(repeat.end ? { end_date: repeat.end } : {}),
   });
+}
+
+export type TaskChanges = {
+  title?: string;
+  description?: string | null;
+  priority?: TaskPriority;
+  due_date?: string | null;
+};
+
+/** Only the fields sent change; null clears. */
+export function updateTask(taskId: string, changes: TaskChanges) {
+  return apiData<unknown>("PATCH", `/tasks/${enc(taskId)}`, changes);
+}
+
+/** Moves a task to another project (its creator only; not for repeating copies). */
+export function moveTask(taskId: string, projectId: string) {
+  return apiData<unknown>("PATCH", `/tasks/${enc(taskId)}/position`, { projectId });
+}
+
+/** Creates subtasks in the given order. The server may save only some of them. */
+export function createSubtasks(taskId: string, rows: { title: string; done: boolean }[]) {
+  return apiData<Subtask[]>(
+    "POST",
+    "/tasks/bulk-create-subtasks",
+    rows.map((r) => ({ task_id: taskId, title: r.title, status: r.done ? "Complete" : "Pending" })),
+  );
+}
+
+export function setSubtaskStatus(id: string, status: TaskStatus) {
+  return api<unknown>("PATCH", `/tasks/update-subtask-status/${enc(id)}/status/${status}`);
+}
+
+export function deleteSubtask(id: string) {
+  return apiData<unknown>("DELETE", `/tasks/subTask/${enc(id)}`);
 }
 
 /** "This and every repeat": deletes the template and its open copies. */

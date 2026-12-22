@@ -2,8 +2,13 @@ import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tansta
 import { useSession } from "@/lib/auth/session";
 import { getProjectsOverview, createProject, type NewProject } from "@/lib/api/projects";
 import {
+  createSubtasks,
   createTask,
+  deleteSubtask,
   deleteTask,
+  moveTask,
+  setSubtaskStatus,
+  updateTask,
   getCompletionTrend,
   getProjects,
   getDistribution,
@@ -14,8 +19,13 @@ import {
   getToday,
   setTaskStatus,
   type NewTask,
+  type RepeatInfo,
   type Task,
+  type TaskChanges,
   type TaskStatus, deleteRecurring } from "@/lib/api/tasks";
+import { ApiError } from "@/lib/api/errors";
+import { saveSubtaskOrder } from "@/lib/subtaskOrder";
+import { dueDate, type DraftSubtask, type TaskDraft } from "@/lib/taskDraft";
 import { addDays, dayKey, deviceTz, endOfDay, isLateDue, startOfDay } from "@/lib/dates";
 
 /** Query keys. Everything that counts days carries the zone. */
@@ -240,16 +250,115 @@ export function useMyProjects() {
   return useQuery({ queryKey: qk.projects(uid), queryFn: () => getProjects(uid), enabled: !!uid });
 }
 
+/** Thrown when the task itself was saved but some of its subtasks were not. */
+export class SubtasksNotSaved extends Error {}
+
+async function addSubtasks(taskId: string, rows: DraftSubtask[]): Promise<Map<string, string>> {
+  const ids = new Map<string, string>();
+  if (rows.length === 0) return ids;
+  let saved;
+  try {
+    saved = await createSubtasks(taskId, rows);
+  } catch {
+    throw new SubtasksNotSaved();
+  }
+  // The server skips rows it can't save, so match by title, in order.
+  let from = 0;
+  for (const s of saved) {
+    const i = rows.findIndex((r, n) => n >= from && r.title === s.title);
+    if (i < 0) continue;
+    ids.set(rows[i].key, s.taskSubInstance_id);
+    from = i + 1;
+  }
+  if (saved.length < rows.length) throw new SubtasksNotSaved();
+  return ids;
+}
+
+/** Creates a task, then its subtasks (a repeating task can't hold any). */
 export function useCreateTask() {
   const client = useQueryClient();
   const uid = useUserId();
   return useMutation({
-    mutationFn: (t: NewTask) => createTask(t),
+    mutationFn: async ({ task, subtasks }: { task: NewTask; subtasks: DraftSubtask[] }) => {
+      const created = await createTask(task);
+      let subtasksSaved = true;
+      if (created.task_id && subtasks.length > 0) {
+        try {
+          await addSubtasks(created.task_id, subtasks);
+        } catch {
+          subtasksSaved = false;
+        }
+      }
+      return { ...created, subtasksSaved };
+    },
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: ["tasks", uid] });
       invalidateStats(client, uid);
     },
   });
+}
+
+/**
+ * Saves an edited task: changed fields, project, then subtasks. Everything
+ * before the new subtasks can safely be sent twice, so a retry is fine.
+ */
+export function useSaveTask() {
+  const client = useQueryClient();
+  const uid = useUserId();
+  return useMutation({
+    mutationFn: async ({ taskId, base, next }: { taskId: string; base: TaskDraft; next: TaskDraft }) => {
+      const changes: TaskChanges = {};
+      if (next.title.trim() !== base.title) changes.title = next.title.trim();
+      if (next.note.trim() !== base.note) changes.description = next.note.trim() || null;
+      if (next.priority && next.priority !== base.priority) changes.priority = next.priority;
+      const due = dueDate(next)?.toISOString() ?? null;
+      if (due !== (dueDate(base)?.toISOString() ?? null)) changes.due_date = due;
+      if (Object.keys(changes).length > 0) await updateTask(taskId, changes);
+      if (next.projectId && next.projectId !== base.projectId) await moveTask(taskId, next.projectId);
+
+      const kept = new Map(next.subtasks.filter((s) => s.id).map((s) => [s.id!, s]));
+      for (const old of base.subtasks) {
+        const now = kept.get(old.id!);
+        if (!now) {
+          await deleteSubtask(old.id!).catch((e) => {
+            if (!(e instanceof ApiError && e.status === 404)) throw e;
+          });
+        } else if (now.done !== old.done) {
+          await setSubtaskStatus(old.id!, now.done ? "Complete" : "Pending");
+        }
+      }
+      const added = await addSubtasks(taskId, next.subtasks.filter((s) => !s.id));
+      const order = next.subtasks.map((s) => s.id ?? added.get(s.key)).filter((x): x is string => !!x);
+      await saveSubtaskOrder(taskId, order);
+    },
+    onSettled: () => {
+      void client.invalidateQueries({ queryKey: ["tasks", uid] });
+      invalidateStats(client, uid);
+    },
+  });
+}
+
+/** Undo for a task that was just added. */
+export function useUndoAdd() {
+  const client = useQueryClient();
+  const uid = useUserId();
+  return useMutation({
+    mutationFn: ({ taskId, templateId }: { taskId?: string; templateId?: string }) =>
+      templateId ? deleteRecurring(templateId) : taskId ? deleteTask(taskId) : Promise.resolve(),
+    onSettled: () => {
+      void client.invalidateQueries({ queryKey: ["tasks", uid] });
+      invalidateStats(client, uid);
+    },
+  });
+}
+
+/** A task already loaded by any list, so opening the editor needs no request. */
+export function findCachedTask(client: QueryClient, uid: string, taskId: string): (Task & { repeat?: RepeatInfo | null }) | undefined {
+  for (const [, rows] of client.getQueriesData<Task[]>({ queryKey: ["tasks", uid] })) {
+    const hit = Array.isArray(rows) ? rows.find((r) => r.task_id === taskId) : undefined;
+    if (hit) return hit;
+  }
+  return undefined;
 }
 
 export function useCreateProject() {
