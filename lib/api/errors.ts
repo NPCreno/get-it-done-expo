@@ -34,3 +34,13 @@ export function errorMessage(error: unknown): string {
     return "The server took too long. Try again.";
   return "Can't reach the server. Check your connection.";
 }
+
+/**
+ * For screens that only read: hide backend validation text such as
+ * "tz must be an IANA time zone name" and keep the network messages.
+ */
+export function friendlyLoadError(error: unknown): string {
+  if (error instanceof ApiError && error.status >= 400 && error.status < 500 && error.status !== 401)
+    return "Couldn't load your boards. Pull down to try again.";
+  return errorMessage(error);
+}

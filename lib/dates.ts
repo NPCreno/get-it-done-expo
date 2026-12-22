@@ -1,11 +1,26 @@
 /** Local-day helpers. Every API call that counts days sends the device zone. */
 
-export function deviceTz(): string | undefined {
+/**
+ * The device's IANA time zone for the API. The backend only accepts IANA
+ * names ("Asia/Manila", "UTC"). Emulators and some phones report "GMT" or an
+ * abbreviation, so fall back to an Etc/GMT zone from the current offset.
+ */
+export function deviceTz(): string {
+  let tz: string | undefined;
   try {
-    return Intl.DateTimeFormat().resolvedOptions().timeZone || undefined;
+    tz = Intl.DateTimeFormat().resolvedOptions().timeZone || undefined;
   } catch {
-    return undefined;
+    tz = undefined;
   }
+  if (tz && (tz === "UTC" || tz.includes("/")) && tz !== "Etc/Unknown") return tz;
+  return offsetZone(new Date().getTimezoneOffset());
+}
+
+/** getTimezoneOffset() minutes to an IANA zone. Etc/GMT signs are reversed. */
+export function offsetZone(offsetMin: number): string {
+  if (offsetMin === 0 || offsetMin % 60 !== 0) return "UTC";
+  const hours = offsetMin / 60; // UTC+8 gives -480 min, so -8
+  return `Etc/GMT${hours > 0 ? "+" : "-"}${Math.abs(hours)}`;
 }
 
 export function startOfDay(d: Date): Date {

@@ -7,7 +7,7 @@ import { Fab, HeaderAddButton } from "@/components/AddTaskButton";
 import { WakeHint } from "@/components/AuthShell";
 import { TaskRow } from "@/components/TaskRow";
 import { AppText, Button } from "@/components/ui";
-import { errorMessage } from "@/lib/api/errors";
+import { errorMessage, friendlyLoadError } from "@/lib/api/errors";
 import type { ProjectOverviewRow } from "@/lib/api/projects";
 import type { Task } from "@/lib/api/tasks";
 import { useSlowFlag } from "@/hooks/useSlowFlag";
@@ -110,7 +110,7 @@ export default function ProjectsScreen() {
           </View>
         ) : ov.error ? (
           <View style={{ padding: 16, gap: 12 }}>
-            <AppText tone="danger">{errorMessage(ov.error)}</AppText>
+            <AppText tone="danger">{friendlyLoadError(ov.error)}</AppText>
             <Button label="Try again" kind="secondary" onPress={() => void ov.refetch()} />
           </View>
         ) : !board ? (

@@ -1,4 +1,4 @@
-import { forwardRef, type ReactNode } from "react";
+import { forwardRef, useState, type ReactNode } from "react";
 import {
   ActivityIndicator,
   Pressable,
@@ -99,13 +99,18 @@ export function Button({
   const fg =
     kind === "primary" ? colors.onAccent : kind === "danger" ? colors.danger : colors.text;
   const off = disabled || loading;
+  // Plain style array, not a function: NativeWind's interop drops
+  // function-style `style` on Pressable, which left buttons unstyled.
+  const [pressed, setPressed] = useState(false);
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityState={{ disabled: !!off, busy: !!loading }}
       onPress={onPress}
+      onPressIn={() => setPressed(true)}
+      onPressOut={() => setPressed(false)}
       disabled={off}
-      style={({ pressed }) => [
+      style={[
         styles.button,
         {
           backgroundColor: bg,

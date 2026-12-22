@@ -1,5 +1,6 @@
 import { Platform, Pressable, View } from "react-native";
 import { router } from "expo-router";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppText } from "@/components/ui";
 import { useTheme } from "@/theme/ThemeProvider";
 
@@ -24,12 +25,20 @@ export function HeaderAddButton({ projectId }: { projectId?: string } = {}) {
   );
 }
 
+const TAB_BAR = 80;
+
 /** Android: Material FAB above the nav bar. Renders nothing on iOS. */
 export function Fab({ projectId }: { projectId?: string } = {}) {
   const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
   if (Platform.OS !== "android") return null;
+  // Native tabs draw the Material bottom bar (80dp) over the screen,
+  // so sit above it and the system nav bar, not at bottom: 16.
   return (
-    <View pointerEvents="box-none" style={{ position: "absolute", right: 16, bottom: 16 }}>
+    <View
+      pointerEvents="box-none"
+      style={{ position: "absolute", right: 16, bottom: insets.bottom + TAB_BAR + 16, zIndex: 10 }}
+    >
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="New task"
