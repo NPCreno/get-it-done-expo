@@ -31,6 +31,7 @@ Notes: the runtime version is the SDK version (`runtimeVersion.policy: "sdkVersi
 
 ## Sign in
 
+- [ ] The first sign-in after installing goes straight to Today (not a blank page).
 - [ ] Sign in with a real account. Cold start shows the wait hint, then lands on Today.
 - [ ] Wrong password shows an error, no crash.
 - [ ] Kill and reopen the app: still signed in.
@@ -85,6 +86,7 @@ Notes: the runtime version is the SDK version (`runtimeVersion.policy: "sdkVersi
 - [ ] Sheet: style name and four dots, Focus 25 / Short 5 / Long 15 pills. Swipe the timer or tap a dot: Dial, Fill, Big digits, 3D tomato, all showing the same running time.
 - [ ] Previewing another style shows "Use this style"; tapping it keeps the style after an app restart. Profile > Preferences > Timer style changes it too.
 - [ ] Tomato: before starting, drag it left or right to set 1-60 minutes; the pill, time and band follow. Red focus, green short, golden long.
+- [ ] 3D tomato: real 3D on phones with about 3 GB of memory or more (iPhones from 2017); otherwise, and with Reduce Motion, the drawn tomato. It sways while running, stands still when paused, and squashes once when time is up.
 - [ ] Reduce Motion: no count-up, slide or bounce; Fill steps every 10 s, the tomato band once a minute.
 - [ ] TalkBack / VoiceOver: the minutes left are read once a minute, not every second.
 - [ ] Play starts, the big button turns to Pause, Reset is enabled; Pause shows "Paused" on every style; Resume continues.

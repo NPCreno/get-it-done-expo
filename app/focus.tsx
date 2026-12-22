@@ -73,13 +73,14 @@ export default function FocusSheet() {
   useEffect(() => {
     if (!ended) return;
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    if (!reduce) {
+    // The tomato squashes by itself.
+    if (!reduce && style !== "tomato") {
       bounce.set(
         withSequence(withTiming(0.94, { duration: 110 }), withTiming(1.05, { duration: 150 }), withTiming(1, { duration: 140 })),
       );
     }
     void f.check();
-  }, [ended, f, reduce, bounce]);
+  }, [ended, f, reduce, bounce, style]);
 
   // Screen readers hear the time once a minute, not every second.
   const minutesLeft = Math.ceil(left / 60);
@@ -263,6 +264,8 @@ export default function FocusSheet() {
             {style === "tomato" ? (
               <TomatoFace
                 {...face}
+                running={running}
+                done={done}
                 onWind={
                   active
                     ? undefined
