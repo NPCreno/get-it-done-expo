@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { AppState, Platform } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Crypto from "expo-crypto";
@@ -11,6 +12,10 @@ import { saveFocusSession } from "@/lib/api/focus";
  * A local notification is scheduled for the end when the timer starts; pause
  * cancels it and resume schedules a new one.
  */
+
+/** Same three timers as the web (lib/timerService TimerConfig): 25 / 5 / 15 min. */
+export type TimerKind = "focus" | "shortBreak" | "longBreak";
+export const TIMER_MINUTES: Record<TimerKind, number> = { focus: 25, shortBreak: 5, longBreak: 15 };
 
 export type FocusState =
   | { phase: "idle" }
@@ -29,10 +34,12 @@ export type FocusState =
       focusedMs: number;
       /** When the current run started, in ms. */
       runStartedAt: number;
+      /** Missing on timers saved before breaks existed: treat as focus. */
+      kind?: TimerKind;
       taskId?: string;
       taskTitle?: string;
     }
-  | { phase: "done"; minutes: number; taskTitle?: string; at: number };
+  | { phase: "done"; minutes: number; taskTitle?: string; at: number; kind?: TimerKind };
 
 const KEY = "gid.focus.v1";
 const END_ID = "gid.focus.end";
@@ -44,7 +51,11 @@ type Store = {
   state: FocusState;
   loaded: boolean;
   load: () => Promise<void>;
-  start: (minutes: number, task?: { id: string; title: string }) => Promise<void>;
+  start: (minutes: number, task?: { id: string; title: string }, kind?: TimerKind) => Promise<void>;
+  /** Reset: drop the running timer without saving it (web parity). */
+  discard: () => Promise<void>;
+  /** Unlink the task from the running focus round. */
+  unlink: () => void;
   pause: () => Promise<void>;
   resume: () => Promise<void>;
   addFive: () => Promise<void>;
@@ -70,13 +81,18 @@ async function cancelAll() {
   ]);
 }
 
-async function scheduleEnd(endsAt: number, plannedMin: number, taskTitle?: string) {
+async function scheduleEnd(endsAt: number, plannedMin: number, taskTitle?: string, kind: TimerKind = "focus") {
   const seconds = Math.max(1, Math.round((endsAt - Date.now()) / 1000));
+  const brk = kind !== "focus";
   await Notifications.scheduleNotificationAsync({
     identifier: END_ID,
     content: {
-      title: "Focus done. Take 5.",
-      body: taskTitle ? `${plannedMin} min on ${taskTitle}` : `${plannedMin} min of focus`,
+      title: brk ? "Break over. Back to focus." : "Focus done. Take 5.",
+      body: brk
+        ? `${plannedMin} min break`
+        : taskTitle
+          ? `${plannedMin} min on ${taskTitle}`
+          : `${plannedMin} min of focus`,
       sound: true,
       ...(Platform.OS === "android" ? { channelId: FOCUS_CHANNEL } : {}),
     },
@@ -91,7 +107,7 @@ async function scheduleEnd(endsAt: number, plannedMin: number, taskTitle?: strin
     await Notifications.scheduleNotificationAsync({
       identifier: ONGOING_ID,
       content: {
-        title: taskTitle ? `Focus · ${taskTitle}` : "Focus",
+        title: brk ? (kind === "longBreak" ? "Long break" : "Short break") : taskTitle ? `Focus · ${taskTitle}` : "Focus",
         body: `Ends at ${fmtTime(endsAt)}`,
         sticky: true,
         autoDismiss: false,
@@ -128,6 +144,8 @@ function focusedMinutes(s: Extract<FocusState, { phase: "running" | "paused" }>,
 /** Saves a finished session. Sessions under a minute are not saved (the API minimum is 1). */
 async function record(s: Extract<FocusState, { phase: "running" | "paused" }>, endedAt: number) {
   const minutes = Math.min(180, focusedMinutes(s, endedAt));
+  // Breaks are never saved as focus sessions (same as the web).
+  if ((s.kind ?? "focus") !== "focus") return minutes;
   if (minutes < 1) return 0;
   try {
     await saveFocusSession({
@@ -157,7 +175,7 @@ export const useFocus = create<Store>((set, get) => ({
       set({ loaded: true });
     }
   },
-  start: async (minutes, task) => {
+  start: async (minutes, task, kind = "focus") => {
     const now = Date.now();
     const state: FocusState = {
       phase: "running",
@@ -168,14 +186,28 @@ export const useFocus = create<Store>((set, get) => ({
       leftMs: minutes * 60_000,
       focusedMs: 0,
       runStartedAt: now,
-      taskId: task?.id,
-      taskTitle: task?.title,
+      kind,
+      taskId: kind === "focus" ? task?.id : undefined,
+      taskTitle: kind === "focus" ? task?.title : undefined,
     };
     set({ state });
     persist(state);
+    // Notifications are extra: a failure here (Expo Go, no permission) never stops the timer.
     await ensureFocusNotifications().catch(() => undefined);
-    await cancelAll();
-    await scheduleEnd(state.endsAt, minutes, task?.title).catch(() => undefined);
+    await cancelAll().catch(() => undefined);
+    await scheduleEnd(state.endsAt, minutes, state.taskTitle, kind).catch(() => undefined);
+  },
+  unlink: () => {
+    const s = get().state;
+    if (s.phase !== "running" && s.phase !== "paused") return;
+    const state: FocusState = { ...s, taskId: undefined, taskTitle: undefined };
+    set({ state });
+    persist(state);
+  },
+  discard: async () => {
+    set({ state: { phase: "idle" } });
+    persist({ phase: "idle" });
+    await cancelAll().catch(() => undefined);
   },
   pause: async () => {
     const s = get().state;
@@ -189,7 +221,7 @@ export const useFocus = create<Store>((set, get) => ({
     };
     set({ state });
     persist(state);
-    await cancelAll();
+    await cancelAll().catch(() => undefined);
   },
   resume: async () => {
     const s = get().state;
@@ -198,8 +230,8 @@ export const useFocus = create<Store>((set, get) => ({
     const state: FocusState = { ...s, phase: "running", endsAt: now + s.leftMs, runStartedAt: now };
     set({ state });
     persist(state);
-    await cancelAll();
-    await scheduleEnd(state.endsAt, s.plannedMin, s.taskTitle).catch(() => undefined);
+    await cancelAll().catch(() => undefined);
+    await scheduleEnd(state.endsAt, s.plannedMin, s.taskTitle, s.kind).catch(() => undefined);
   },
   addFive: async () => {
     const s = get().state;
@@ -211,17 +243,18 @@ export const useFocus = create<Store>((set, get) => ({
     set({ state });
     persist(state);
     if (state.phase === "running") {
-      await cancelAll();
-      await scheduleEnd(state.endsAt, state.plannedMin, state.taskTitle).catch(() => undefined);
+      await cancelAll().catch(() => undefined);
+      await scheduleEnd(state.endsAt, state.plannedMin, state.taskTitle, state.kind).catch(() => undefined);
     }
   },
   stop: async () => {
     const s = get().state;
-    await cancelAll();
+    await cancelAll().catch(() => undefined);
     if (s.phase === "running" || s.phase === "paused") {
       const now = Date.now();
       const minutes = await record(s, now);
-      const state: FocusState = minutes > 0 ? { phase: "done", minutes, taskTitle: s.taskTitle, at: now } : { phase: "idle" };
+      const state: FocusState =
+        minutes > 0 ? { phase: "done", minutes, taskTitle: s.taskTitle, at: now, kind: s.kind } : { phase: "idle" };
       set({ state });
       persist(state);
       return;
@@ -234,7 +267,7 @@ export const useFocus = create<Store>((set, get) => ({
     if (s.phase !== "running" || Date.now() < s.endsAt) return;
     await Notifications.dismissNotificationAsync(ONGOING_ID).catch(() => undefined);
     const minutes = await record(s, s.endsAt);
-    const state: FocusState = { phase: "done", minutes, taskTitle: s.taskTitle, at: s.endsAt };
+    const state: FocusState = { phase: "done", minutes, taskTitle: s.taskTitle, at: s.endsAt, kind: s.kind };
     set({ state });
     persist(state);
   },
@@ -243,7 +276,7 @@ export const useFocus = create<Store>((set, get) => ({
     persist({ phase: "idle" });
   },
   reset: async () => {
-    await cancelAll();
+    await cancelAll().catch(() => undefined);
     set({ state: { phase: "idle" }, loaded: false });
     await AsyncStorage.removeItem(KEY);
   },
@@ -278,3 +311,26 @@ Notifications.setNotificationHandler({
     shouldSetBadge: false,
   }),
 });
+
+/**
+ * Current time, refreshed every second while `on`. Use the returned value in
+ * render: with the React Compiler on, a bare Date.now() in render is memoised
+ * and the clock looks frozen (this is why the timer seemed not to run).
+ */
+export function useNow(on: boolean): number {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    setNow(Date.now());
+    if (!on) return;
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [on]);
+  return now;
+}
+
+/** Time left in ms for a running or paused timer at `now`. */
+export function timeLeft(s: FocusState, now: number): number {
+  if (s.phase === "running") return Math.max(0, s.endsAt - now);
+  if (s.phase === "paused") return s.leftMs;
+  return 0;
+}

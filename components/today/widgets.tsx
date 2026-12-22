@@ -18,7 +18,7 @@ import {
   useTodayWins,
   useTrend,
 } from "@/lib/queries";
-import { useFocus } from "@/lib/focus";
+import { TIMER_MINUTES, timeLeft, useFocus, useNow } from "@/lib/focus";
 import { useTheme } from "@/theme/ThemeProvider";
 
 /* ------------------------------------------------------------------ Streak */
@@ -311,16 +311,6 @@ const mmss = (ms: number) => {
   return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
 };
 
-/** Re-renders every second while `on`. Time left always comes from the end time. */
-function useTick(on: boolean) {
-  const [, setNow] = useState(0);
-  useEffect(() => {
-    if (!on) return;
-    const t = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(t);
-  }, [on]);
-}
-
 /** 48 dp tall pill: primary amber or tonal. */
 function SmallButton({ label, onPress, primary }: { label: string; onPress: () => void; primary?: boolean }) {
   const { colors } = useTheme();
@@ -347,47 +337,58 @@ function SmallButton({ label, onPress, primary }: { label: string; onPress: () =
   );
 }
 
+const KIND_LABEL = { focus: "Focus", shortBreak: "Short break", longBreak: "Long break" } as const;
+
 export function FocusWidget() {
   const f = useFocus();
   const s = f.state;
-  useTick(s.phase === "running");
+  // `now` must be read in render (React Compiler), see useNow.
+  const now = useNow(s.phase === "running");
+  const ended = s.phase === "running" && now >= s.endsAt;
   useEffect(() => {
-    if (s.phase === "running" && Date.now() >= s.endsAt) void f.check();
-  });
+    if (ended) void f.check();
+  }, [ended, f]);
 
   if (s.phase === "running" || s.phase === "paused") {
-    const left = s.phase === "running" ? s.endsAt - Date.now() : s.leftMs;
+    const left = timeLeft(s, now);
+    const label = KIND_LABEL[s.kind ?? "focus"];
     return (
-      <WidgetCard title={s.phase === "running" ? "Focus · running" : "Focus · paused"}>
-        <View accessible accessibilityLiveRegion="polite" accessibilityLabel={`${mmss(left)} left`}>
-          <Heading size={32}>{mmss(left)}</Heading>
-        </View>
-        {s.taskTitle ? (
-          <AppText size={12} tone="muted" numberOfLines={1}>
-            {s.taskTitle}
-          </AppText>
-        ) : null}
-        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-          {s.phase === "running" ? (
-            <SmallButton label="Pause" onPress={() => void f.pause()} />
-          ) : (
-            <SmallButton label="Resume" primary onPress={() => void f.resume()} />
-          )}
-          <SmallButton label="Stop" onPress={() => void f.stop()} />
-          <SmallButton label="+5" onPress={() => void f.addFive()} />
-        </View>
-      </WidgetCard>
+      <Pressable accessibilityRole="button" accessibilityLabel={`${label} timer, ${mmss(left)} left. Open timer`} onPress={() => router.push("/focus")}>
+        <WidgetCard title={s.phase === "running" ? label : `${label} · paused`}>
+          <Heading size={32} style={{ fontVariant: ["tabular-nums"] }}>
+            {mmss(left)}
+          </Heading>
+          {s.taskTitle ? (
+            <AppText size={12} tone="muted" numberOfLines={1}>
+              On: {s.taskTitle}
+            </AppText>
+          ) : null}
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+            {s.phase === "running" ? (
+              <SmallButton label="Pause" onPress={() => void f.pause()} />
+            ) : (
+              <SmallButton label="Resume" primary onPress={() => void f.resume()} />
+            )}
+            <SmallButton label="Stop" onPress={() => void f.stop()} />
+          </View>
+        </WidgetCard>
+      </Pressable>
     );
   }
   if (s.phase === "done") {
+    const brk = (s.kind ?? "focus") !== "focus";
     return (
-      <WidgetCard title="Focus done">
-        <Heading size={22}>Take 5.</Heading>
+      <WidgetCard title={brk ? "Break over" : "Focus done"}>
+        <Heading size={22}>{brk ? "Back to it." : "Take 5."}</Heading>
         <AppText size={12} tone="muted" numberOfLines={2}>
           {s.minutes} min{s.taskTitle ? ` on ${s.taskTitle}` : ""}
         </AppText>
-        <View style={{ flexDirection: "row" }}>
+        <View style={{ flexDirection: "row", gap: 6 }}>
           <SmallButton label="OK" onPress={f.dismissDone} />
+          <SmallButton label={brk ? "Focus" : "Break"} primary onPress={() => {
+            f.dismissDone();
+            router.push("/focus");
+          }} />
         </View>
       </WidgetCard>
     );
@@ -395,7 +396,14 @@ export function FocusWidget() {
   return (
     <WidgetCard title="Focus">
       <Heading size={32}>25:00</Heading>
-      <Button label="Start 25 min" full onPress={() => router.push("/focus")} />
+      <Button
+        label="Start 25 min"
+        full
+        onPress={() => {
+          void f.start(TIMER_MINUTES.focus);
+          router.push("/focus");
+        }}
+      />
     </WidgetCard>
   );
 }

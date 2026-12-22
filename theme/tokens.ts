@@ -54,6 +54,17 @@ export type Colors = Palette & {
   sheet: string;
   /** Bottom nav background */
   nav: string;
+  /** Timer break colours and dial ticks (web: --brk, --on-brk, --brk-sub, --brk-wedge, --tick). */
+  brk: string;
+  onBrk: string;
+  brkSub: string;
+  brkWedge: string;
+  tick: string;
+};
+
+const TIMER: Record<Scheme, Pick<Colors, "brk" | "onBrk" | "brkSub" | "brkWedge" | "tick">> = {
+  light: { brk: "#19768D", onBrk: "#FFFFFF", brkSub: "#C7E6EE", brkWedge: "#219EBC", tick: "#B8B8B8" },
+  dark: { brk: "#59B6CD", onBrk: "#111317", brkSub: "#08272F", brkWedge: "#219EBC", tick: "#4B5563" },
 };
 
 export const PALETTES: Record<AppTheme, Record<Scheme, Palette>> = {
@@ -186,6 +197,7 @@ const ANDROID_CLASSIC: Record<Scheme, Colors> = {
     empty: "#D9D5CC",
     sheet: "#FFFFFF",
     nav: "#FFFFFF",
+    ...TIMER.light,
   },
   dark: {
     surface: "#121316",
@@ -207,6 +219,7 @@ const ANDROID_CLASSIC: Record<Scheme, Colors> = {
     empty: "#4A505A",
     sheet: "#22252A",
     nav: "#1A1C20",
+    ...TIMER.dark,
   },
 };
 
@@ -218,6 +231,7 @@ function withExtras(p: Palette, scheme: Scheme): Colors {
     empty: scheme === "dark" ? p.borderStrong : p.border,
     sheet: p.raised,
     nav: p.raised,
+    ...TIMER[scheme],
   };
 }
 

@@ -89,7 +89,7 @@ function RootStack() {
             name="focus"
             options={{
               presentation: "formSheet",
-              sheetAllowedDetents: [0.6, 1],
+              sheetAllowedDetents: [0.92],
               sheetGrabberVisible: true,
               sheetCornerRadius: SHEET_RADIUS,
               headerShown: false,

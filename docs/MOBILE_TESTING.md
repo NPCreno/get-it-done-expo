@@ -53,13 +53,18 @@ Expo Go covers everything except the Android notification action buttons, which 
 - [ ] Progress bar, Up next list, Done toggle.
 - [ ] + on a board pre-selects that project.
 
-## Focus
+## Focus timer (matches the web's Pomodoro dialog)
 
-- [ ] Start 25 min from the Focus widget, with and without a task.
-- [ ] Pause, resume, +5, stop. Stopped session shows on the web's focus stats.
-- [ ] Lock the phone: "Focus done. Take 5." arrives at the end.
-- [ ] Kill the app mid-session, reopen: timer picks up the right time left.
-- [ ] Android dev build: sticky notification with Pause / Stop / +5 buttons.
+- [ ] Focus widget: "Start 25 min" starts the timer and opens the timer sheet.
+- [ ] Sheet: Focus / Short / Long pills, close X, 60-minute dial whose wedge shrinks every second, time with "of N min".
+- [ ] Play starts, the big button turns to Pause, Reset appears; Pause shows "Paused. Pick it up when you're ready."; Resume continues.
+- [ ] Switching mode while running asks "Switch to Short break?" and resets the timer.
+- [ ] Short and Long breaks use the teal colours; a break is not saved as a focus session.
+- [ ] Before starting a focus round, "Focus on" picks a late or today task; while running it shows "On: task" with Unlink.
+- [ ] Close the sheet: the Today widget keeps counting down; tapping it reopens the sheet.
+- [ ] Lock the phone: "Focus done. Take 5." (or "Break over") arrives at the end.
+- [ ] Kill the app mid-session, reopen: the time left is right.
+- [ ] A finished or stopped focus round shows on the web's focus stats.
 
 ## Profile and themes
 
