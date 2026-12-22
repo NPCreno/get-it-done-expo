@@ -1,12 +1,14 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { Alert, Platform, Pressable, RefreshControl, ScrollView, View } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { Stack } from "expo-router";
+import { Stack, router, useFocusEffect } from "expo-router";
+import Feather from "@expo/vector-icons/Feather";
 import { useQueryClient } from "@tanstack/react-query";
 import { Fab, HeaderAddButton } from "@/components/AddTaskButton";
 import { WakeHint } from "@/components/AuthShell";
 import { TaskRow } from "@/components/TaskRow";
-import { AppText, Button } from "@/components/ui";
+import { AppText, Button, EmptyState, IconButton } from "@/components/ui";
+import { BigTitle, HeaderOverlay, useHeaderScroll } from "@/components/BigHeader";
 import { errorMessage, friendlyLoadError } from "@/lib/api/errors";
 import type { ProjectOverviewRow } from "@/lib/api/projects";
 import type { Task } from "@/lib/api/tasks";
@@ -26,6 +28,8 @@ const STATUS_LABEL = { active: "In progress", finished: "Finished", archived: "A
 /** Projects: one board at a time, picker under the title. */
 export default function ProjectsScreen() {
   const { colors, shape } = useTheme();
+  const android = Platform.OS === "android";
+  const header = useHeaderScroll();
   const client = useQueryClient();
   const uid = useUserId();
   const ov = useProjectsOverview();
@@ -37,9 +41,12 @@ export default function ProjectsScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const slow = useSlowFlag(ov.isPending);
 
-  useEffect(() => {
-    void AsyncStorage.getItem(BOARD_KEY).then((v) => v && setChosen(v));
-  }, []);
+  // Re-read on focus: the New project sheet stores the new board here.
+  useFocusEffect(
+    useCallback(() => {
+      void AsyncStorage.getItem(BOARD_KEY).then((v) => v && setChosen(v));
+    }, []),
+  );
 
   const all = useMemo<ProjectOverviewRow[]>(
     () => [...(ov.data?.projects ?? []), ...(ov.data?.shared ?? [])],
@@ -75,6 +82,10 @@ export default function ProjectsScreen() {
 
   const title = board?.title || (ov.isPending ? "Projects" : "Projects");
 
+  const newProjectButton = (
+    <IconButton name="folder-plus" label="New project" onPress={() => router.push("/new-project")} />
+  );
+
   const renderRow = (t: Task) => (
     <TaskRow
       key={t.task_id}
@@ -98,11 +109,20 @@ export default function ProjectsScreen() {
       />
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
+        onScroll={android ? header.onScroll : undefined}
+        scrollEventThrottle={16}
         contentContainerStyle={{ paddingBottom: 120 }}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.accentText} />
         }
       >
+        {android ? (
+          <BigTitle
+            title={board ? board.title || "Untitled" : "Projects"}
+            date={board ? "Projects" : undefined}
+            right={newProjectButton}
+          />
+        ) : null}
         {ov.isPending ? (
           <View style={{ padding: 16, gap: 8 }}>
             <AppText tone="muted">Loading projects…</AppText>
@@ -114,9 +134,12 @@ export default function ProjectsScreen() {
             <Button label="Try again" kind="secondary" onPress={() => void ov.refetch()} />
           </View>
         ) : !board ? (
-          <AppText tone="muted" style={{ padding: 16 }}>
-            No projects yet. Create one on the web for now.
-          </AppText>
+          <EmptyState
+            title="Group your tasks"
+            body="Make a project for home, work or anything with a few steps."
+            action="New project"
+            onAction={() => router.push("/new-project")}
+          />
         ) : (
           <>
             <View style={{ paddingHorizontal: 16, gap: 8 }}>
@@ -130,10 +153,11 @@ export default function ProjectsScreen() {
                   flexDirection: "row",
                   alignItems: "center",
                   gap: 6,
-                  paddingHorizontal: 12,
-                  paddingVertical: 6,
-                  borderRadius: Math.min(shape.controlRadius, 999),
-                  backgroundColor: colors.accentSubtle,
+                  paddingHorizontal: 14,
+                  minHeight: 32,
+                  marginVertical: 8,
+                  borderRadius: 16,
+                  backgroundColor: colors.soft,
                 }}
               >
                 <AppText size={13} tone="accent" bold>
@@ -163,12 +187,13 @@ export default function ProjectsScreen() {
                         accessibilityRole="radio"
                         accessibilityState={{ checked: on }}
                         onPress={() => pick(p.project_id)}
+                        android_ripple={{ color: colors.tone }}
                         style={{
                           flexDirection: "row",
                           alignItems: "center",
-                          gap: 10,
-                          paddingHorizontal: 14,
-                          paddingVertical: 12,
+                          gap: 12,
+                          paddingHorizontal: 16,
+                          minHeight: 56,
                           borderTopWidth: i === 0 ? 0 : 1,
                           borderTopColor: colors.border,
                         }}
@@ -190,10 +215,32 @@ export default function ProjectsScreen() {
                             {p.owner_username ? ` · ${p.owner_username}` : ""}
                           </AppText>
                         </View>
-                        {on ? <AppText tone="accent">✓</AppText> : null}
+                        {on ? <Feather name="check" size={18} color={colors.accentText} /> : null}
                       </Pressable>
                     );
                   })}
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => {
+                      setPickerOpen(false);
+                      router.push("/new-project");
+                    }}
+                    android_ripple={{ color: colors.tone }}
+                    style={{
+                      flexDirection: "row",
+                      alignItems: "center",
+                      gap: 12,
+                      paddingHorizontal: 16,
+                      minHeight: 56,
+                      borderTopWidth: 1,
+                      borderTopColor: colors.border,
+                    }}
+                  >
+                    <Feather name="plus" size={18} color={colors.accentText} />
+                    <AppText tone="accent" bold>
+                      New project
+                    </AppText>
+                  </Pressable>
                 </View>
               ) : null}
 
@@ -201,7 +248,7 @@ export default function ProjectsScreen() {
                 <AppText size={13} tone="muted">
                   {board.done} of {board.total} done
                 </AppText>
-                <View style={{ height: 6, borderRadius: 3, backgroundColor: colors.sunken, overflow: "hidden" }}>
+                <View style={{ height: 6, borderRadius: 3, backgroundColor: colors.empty, overflow: "hidden" }}>
                   <View
                     style={{
                       height: 6,
@@ -256,7 +303,14 @@ export default function ProjectsScreen() {
           </>
         )}
       </ScrollView>
-      <Fab projectId={board?.project_id} />
+      {android ? (
+        <HeaderOverlay
+          title={board ? board.title || "Untitled" : "Projects"}
+          collapsed={header.collapsed}
+          right={newProjectButton}
+        />
+      ) : null}
+      {board ? <Fab projectId={board.project_id} extended={header.extended} /> : null}
     </View>
   );
 }

@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useSession } from "@/lib/auth/session";
-import { getProjectsOverview } from "@/lib/api/projects";
+import { getProjectsOverview, createProject, type NewProject } from "@/lib/api/projects";
 import {
   createTask,
   deleteTask,
@@ -247,6 +247,17 @@ export function useCreateTask() {
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: ["tasks", uid] });
       invalidateStats(client, uid);
+    },
+  });
+}
+
+export function useCreateProject() {
+  const client = useQueryClient();
+  const uid = useUserId();
+  return useMutation({
+    mutationFn: (p: NewProject) => createProject(p),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: ["projects", uid] });
     },
   });
 }

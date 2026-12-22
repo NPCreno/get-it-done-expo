@@ -66,6 +66,16 @@ function RootStack() {
             }}
           />
           <Stack.Screen
+            name="new-project"
+            options={{
+              presentation: "formSheet",
+              sheetAllowedDetents: [0.6, 1],
+              sheetGrabberVisible: true,
+              sheetCornerRadius: SHEET_RADIUS,
+              headerShown: false,
+            }}
+          />
+          <Stack.Screen
             name="add-widget"
             options={{
               presentation: "formSheet",

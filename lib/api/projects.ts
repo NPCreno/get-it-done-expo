@@ -24,3 +24,10 @@ export type ProjectsOverview = {
 export function getProjectsOverview(tz?: string) {
   return apiData<ProjectsOverview>("GET", `/projects/overview${qs({ tz: tz ?? "UTC" })}`);
 }
+
+export type NewProject = { title: string; color: string; colorLabel: string };
+
+/** POST /projects/create. Owner comes from the token. Returns the new project. */
+export function createProject(body: NewProject) {
+  return apiData<{ project_id: string; title: string }>("POST", "/projects/create", body);
+}
