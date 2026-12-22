@@ -9,11 +9,15 @@ import { startFocusWiring, useFocus } from "@/lib/focus";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useState } from "react";
+import { Platform } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { ApiError } from "@/lib/api/errors";
 import { useSession } from "@/lib/auth/session";
 import { ThemeProvider, useTheme } from "@/theme/ThemeProvider";
+
+/** Design B: Android bottom sheet top corners 28; iOS form sheet 24. */
+const SHEET_RADIUS = Platform.OS === "android" ? 28 : 24;
 
 SplashScreen.preventAutoHideAsync().catch(() => undefined);
 
@@ -57,7 +61,7 @@ function RootStack() {
               presentation: "formSheet",
               sheetAllowedDetents: [0.6, 1],
               sheetGrabberVisible: true,
-              sheetCornerRadius: 24,
+              sheetCornerRadius: SHEET_RADIUS,
               headerShown: false,
             }}
           />
@@ -67,7 +71,7 @@ function RootStack() {
               presentation: "formSheet",
               sheetAllowedDetents: [0.6, 1],
               sheetGrabberVisible: true,
-              sheetCornerRadius: 24,
+              sheetCornerRadius: SHEET_RADIUS,
               headerShown: false,
             }}
           />
@@ -77,7 +81,7 @@ function RootStack() {
               presentation: "formSheet",
               sheetAllowedDetents: [0.6, 1],
               sheetGrabberVisible: true,
-              sheetCornerRadius: 24,
+              sheetCornerRadius: SHEET_RADIUS,
               headerShown: false,
             }}
           />

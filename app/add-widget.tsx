@@ -1,9 +1,12 @@
-import { Pressable, ScrollView, View } from "react-native";
+import { Platform, Pressable, ScrollView, View } from "react-native";
 import { router } from "expo-router";
 import * as Haptics from "expo-haptics";
-import { AppText } from "@/components/ui";
+import { AppText, Button } from "@/components/ui";
+import { SheetHeader } from "@/components/Sheet";
 import { WIDGETS, useWidgetLayout, type WidgetId } from "@/components/today/registry";
 import { useTheme } from "@/theme/ThemeProvider";
+
+const android = Platform.OS === "android";
 
 /** Add widget: native sheet listing the widgets not on Today yet. */
 export default function AddWidgetSheet() {
@@ -13,17 +16,24 @@ export default function AddWidgetSheet() {
   const missing = (Object.keys(WIDGETS) as WidgetId[]).filter((id) => !slots.some((s) => s.id === id));
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: colors.surface }} contentContainerStyle={{ padding: 16, gap: 12 }}>
-      <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-        <AppText bold size={17} accessibilityRole="header">
-          Add widget
-        </AppText>
-        <Pressable accessibilityRole="button" accessibilityLabel="Close" hitSlop={10} onPress={() => router.back()}>
-          <AppText tone="accent" size={17}>
-            Done
+    <ScrollView
+      style={{ flex: 1, backgroundColor: colors.sheet }}
+      contentContainerStyle={{ padding: android ? 20 : 16, paddingTop: android ? 12 : 16, gap: 12 }}
+    >
+      {android ? (
+        <SheetHeader title="Add widget" />
+      ) : (
+        <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", minHeight: 44 }}>
+          <AppText bold size={17} accessibilityRole="header">
+            Add widget
           </AppText>
-        </Pressable>
-      </View>
+          <Pressable accessibilityRole="button" accessibilityLabel="Close" hitSlop={12} onPress={() => router.back()}>
+            <AppText tone="accent" size={17}>
+              Done
+            </AppText>
+          </Pressable>
+        </View>
+      )}
       {missing.length === 0 ? (
         <AppText tone="muted">Every widget is on your Today page.</AppText>
       ) : (
@@ -36,7 +46,7 @@ export default function AddWidgetSheet() {
                 flexDirection: "row",
                 alignItems: "center",
                 gap: 12,
-                padding: 14,
+                padding: 16,
                 borderRadius: shape.cardRadius,
                 backgroundColor: colors.raised,
                 borderWidth: 1,
@@ -47,7 +57,7 @@ export default function AddWidgetSheet() {
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
                   <AppText bold>{w.name}</AppText>
                   {w.pro ? (
-                    <View style={{ backgroundColor: colors.accentSubtle, borderRadius: 6, paddingHorizontal: 6, paddingVertical: 1 }}>
+                    <View style={{ backgroundColor: colors.soft, borderRadius: 6, paddingHorizontal: 6, paddingVertical: 1 }}>
                       <AppText size={10} bold tone="accent">
                         PRO
                       </AppText>
@@ -61,19 +71,15 @@ export default function AddWidgetSheet() {
                   {w.sizes.map((s) => (s === "small" ? "Small" : "Wide")).join(" or ")}
                 </AppText>
               </View>
-              <Pressable
-                accessibilityRole="button"
+              <Button
+                label="Add"
+                size="sm"
                 accessibilityLabel={`Add ${w.name}`}
                 onPress={() => {
                   void Haptics.selectionAsync();
                   add(id);
                 }}
-                style={{ paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999, backgroundColor: colors.accent }}
-              >
-                <AppText bold size={14} style={{ color: colors.onAccent }}>
-                  Add
-                </AppText>
-              </Pressable>
+              />
             </View>
           );
         })

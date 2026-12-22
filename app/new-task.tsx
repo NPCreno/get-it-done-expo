@@ -3,7 +3,9 @@ import { Platform, Pressable, ScrollView, TextInput, View } from "react-native";
 import DateTimePicker, { type DateTimePickerEvent } from "@react-native-community/datetimepicker";
 import * as Haptics from "expo-haptics";
 import { router, useLocalSearchParams } from "expo-router";
-import { AppText } from "@/components/ui";
+import Feather from "@expo/vector-icons/Feather";
+import { AppText, Chip, Field } from "@/components/ui";
+import { SheetHeader, SheetPrimary, SheetRow } from "@/components/Sheet";
 import { errorMessage } from "@/lib/api/errors";
 import type { TaskPriority } from "@/lib/api/tasks";
 import { addDays, dueLabel, startOfDay } from "@/lib/dates";
@@ -13,7 +15,9 @@ import { useTheme } from "@/theme/ThemeProvider";
 type When = "today" | "tomorrow" | "pick" | "none";
 const PRIORITIES: TaskPriority[] = ["Low", "Medium", "High"];
 
-/** New task: native sheet (iOS form sheet at medium detent, Android bottom sheet). */
+/** New task: native sheet (iOS form sheet at medium detent, Android Material bottom sheet, design B). */
+const android = Platform.OS === "android";
+
 export default function NewTaskSheet() {
   const { colors, shape } = useTheme();
   const create = useCreateTask();
@@ -84,96 +88,64 @@ export default function NewTaskSheet() {
   };
 
   const chip = (label: string, on: boolean, onPress: () => void) => (
-    <Pressable
-      key={label}
-      accessibilityRole="button"
-      accessibilityState={{ selected: on }}
-      onPress={onPress}
-      style={{
-        paddingHorizontal: 14,
-        paddingVertical: 8,
-        borderRadius: Math.min(shape.controlRadius, 999),
-        borderWidth: 1,
-        borderColor: on ? colors.accent : colors.border,
-        backgroundColor: on ? colors.accent : colors.raised,
-      }}
-    >
-      <AppText size={14} bold style={{ color: on ? colors.onAccent : colors.text }}>
-        {label}
-      </AppText>
-    </Pressable>
-  );
-
-  const row = (label: string, value: string, onPress: () => void, expanded?: boolean) => (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityState={expanded === undefined ? undefined : { expanded }}
-      onPress={onPress}
-      style={{
-        flexDirection: "row",
-        justifyContent: "space-between",
-        paddingVertical: 14,
-        borderTopWidth: 1,
-        borderTopColor: colors.border,
-      }}
-    >
-      <AppText>{label}</AppText>
-      <AppText tone="muted">{value} ›</AppText>
-    </Pressable>
+    <Chip key={label} label={label} selected={on} onPress={onPress} />
   );
 
   return (
     <ScrollView
-      style={{ flex: 1, backgroundColor: colors.surface }}
-      contentContainerStyle={{ padding: 16, gap: 14 }}
+      style={{ flex: 1, backgroundColor: colors.sheet }}
+      contentContainerStyle={{ padding: android ? 20 : 16, paddingTop: android ? 12 : 16, gap: 12 }}
       keyboardShouldPersistTaps="handled"
     >
-      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-        <Pressable accessibilityRole="button" hitSlop={10} onPress={() => router.back()}>
-          <AppText tone="accent">Cancel</AppText>
-        </Pressable>
-        <AppText bold accessibilityRole="header">
-          New task
-        </AppText>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityState={{ disabled: !valid || create.isPending }}
-          disabled={create.isPending}
-          hitSlop={10}
-          onPress={submit}
-        >
-          <AppText bold tone="accent" style={{ opacity: valid && !create.isPending ? 1 : 0.4 }}>
-            {create.isPending ? "Adding…" : "Add"}
-          </AppText>
-        </Pressable>
-      </View>
-
-      <TextInput
-        autoFocus
-        value={title}
-        onChangeText={setTitle}
-        placeholder="Task"
-        placeholderTextColor={colors.textMuted}
-        accessibilityLabel="Task title"
-        returnKeyType="done"
-        onSubmitEditing={submit}
-        maxLength={100}
-        style={{
-          fontSize: 20,
-          fontFamily: shape.bodyBoldFont,
-          color: colors.text,
-          paddingVertical: 10,
-          borderBottomWidth: 1,
-          borderBottomColor: colors.border,
-        }}
+      <SheetHeader
+        title="New task"
+        action={create.isPending ? "Adding…" : "Add"}
+        onAction={submit}
+        actionDisabled={!valid || create.isPending}
       />
-      {error ? (
-        <AppText size={13} tone="danger">
-          {error}
-        </AppText>
-      ) : null}
 
-      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+      {android ? (
+        <Field
+          label="Task"
+          autoFocus
+          value={title}
+          onChangeText={setTitle}
+          placeholder="What needs doing?"
+          returnKeyType="done"
+          onSubmitEditing={submit}
+          maxLength={100}
+          error={error}
+        />
+      ) : (
+        <>
+          <TextInput
+            autoFocus
+            value={title}
+            onChangeText={setTitle}
+            placeholder="Task"
+            placeholderTextColor={colors.textMuted}
+            accessibilityLabel="Task title"
+            returnKeyType="done"
+            onSubmitEditing={submit}
+            maxLength={100}
+            style={{
+              fontSize: 20,
+              fontFamily: shape.bodyBoldFont,
+              color: colors.text,
+              paddingVertical: 10,
+              borderBottomWidth: 1,
+              borderBottomColor: colors.border,
+            }}
+          />
+          {error ? (
+            <AppText size={13} tone="danger">
+              {error}
+            </AppText>
+          ) : null}
+        </>
+      )}
+
+      <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 8 }}>
         {chip("Today", when === "today", () => setWhen("today"))}
         {chip("Tomorrow", when === "tomorrow", () => setWhen("tomorrow"))}
         {chip(when === "pick" ? dueLabel(startOfDay(picked).toISOString()) : "Pick date", when === "pick", () => {
@@ -192,21 +164,21 @@ export default function NewTaskSheet() {
           onChange={onPick}
         />
       ) : null}
-      {showPicker && Platform.OS === "android" ? (
+      {showPicker && android ? (
         <DateTimePicker value={picked} mode="date" minimumDate={startOfDay(new Date())} onChange={onPick} />
       ) : null}
 
       <View>
-        <AppText size={13} tone="muted" bold style={{ marginBottom: 8 }}>
+        <AppText size={13} tone="muted" bold>
           Priority
         </AppText>
-        <View style={{ flexDirection: "row", gap: 8 }}>
+        <View style={{ flexDirection: "row", columnGap: 8 }}>
           {PRIORITIES.map((p) => chip(p, priority === p, () => setPriority(p)))}
         </View>
       </View>
 
       <View>
-        {row("Project", projectName, () => setProjectsOpen((v) => !v), projectsOpen)}
+        <SheetRow label="Project" value={projectName} onPress={() => setProjectsOpen((v) => !v)} expanded={projectsOpen} />
         {projectsOpen ? (
           <View style={{ paddingBottom: 8 }}>
             {[{ project_id: undefined as string | undefined, title: "Inbox" as string | null }, ...choices].map((p) => {
@@ -220,23 +192,26 @@ export default function NewTaskSheet() {
                     setProjectId(p.project_id);
                     setProjectsOpen(false);
                   }}
-                  style={{ paddingVertical: 10, paddingLeft: 12, flexDirection: "row", justifyContent: "space-between" }}
+                  android_ripple={{ color: colors.tone }}
+                  style={{ minHeight: 48, paddingLeft: 32, paddingRight: 4, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}
                 >
                   <AppText bold={on} tone={on ? "accent" : "default"}>
                     {p.title || "Untitled"}
                   </AppText>
-                  {on ? <AppText tone="accent">✓</AppText> : null}
+                  {on ? <Feather name="check" size={18} color={colors.accentText} /> : null}
                 </Pressable>
               );
             })}
             {projects.isPending ? (
-              <AppText size={13} tone="muted" style={{ paddingLeft: 12 }}>
+              <AppText size={13} tone="muted" style={{ paddingLeft: 32 }}>
                 Loading projects…
               </AppText>
             ) : null}
           </View>
         ) : null}
       </View>
+
+      <SheetPrimary label="Add task" onPress={submit} loading={create.isPending} disabled={!valid} />
     </ScrollView>
   );
 }

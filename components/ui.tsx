@@ -236,7 +236,7 @@ export function Chip({
       accessibilityRole="button"
       accessibilityState={{ selected }}
       onPress={onPress}
-      style={{ minHeight: 48, justifyContent: "center" }}
+      style={{ minHeight: 48, justifyContent: "center", maxWidth: "100%" }}
     >
       <View
         style={{
@@ -253,7 +253,9 @@ export function Chip({
       >
         {selected && check ? <Feather name="check" size={14} color={colors.text} /> : null}
         <Text
+          numberOfLines={1}
           style={{
+            flexShrink: 1,
             fontSize: 13,
             color: colors.text,
             fontFamily: Platform.OS === "android" ? undefined : "Lato_700Bold",
