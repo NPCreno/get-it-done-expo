@@ -2,9 +2,9 @@ import { useEffect, useState } from "react";
 import { AppState, Platform } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Crypto from "expo-crypto";
-import * as Notifications from "expo-notifications";
 import { create } from "zustand";
 import { saveFocusSession } from "@/lib/api/focus";
+import * as Notifications from "@/lib/notifications";
 
 /**
  * Focus timer. It stores times, never a ticking counter: every screen works

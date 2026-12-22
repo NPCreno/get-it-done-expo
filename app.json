@@ -58,6 +58,12 @@
     "icon": "./assets/images/icon.png",
     "runtimeVersion": {
       "policy": "sdkVersion"
+    },
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "ac294232-c7cc-4f41-a44f-482144d55864"
+      }
     }
   }
 }

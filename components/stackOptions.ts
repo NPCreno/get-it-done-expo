@@ -15,6 +15,8 @@ export function tabStackOptions(theme: Theme): NativeStackNavigationOptions {
     headerShadowVisible: false,
   };
   if (Platform.OS === "ios") {
+    // iOS 26 blurs content under the bar itself (scroll edge effect); a second blur overlaps it.
+    const systemBlursEdges = parseInt(String(Platform.Version), 10) >= 26;
     return {
       ...common,
       headerLargeTitle: true,
@@ -22,7 +24,9 @@ export function tabStackOptions(theme: Theme): NativeStackNavigationOptions {
       headerLargeTitleShadowVisible: false,
       headerLargeStyle: { backgroundColor: "transparent" },
       headerLargeTitleStyle: { color: colors.text, fontFamily: shape.headFont },
-      headerBlurEffect: theme.scheme === "dark" ? "systemChromeMaterialDark" : "systemChromeMaterialLight",
+      ...(systemBlursEdges
+        ? {}
+        : { headerBlurEffect: theme.scheme === "dark" ? "systemChromeMaterialDark" : "systemChromeMaterialLight" }),
     };
   }
   // Android (design B): tab roots draw their own big title (components/BigHeader);
